@@ -11,7 +11,7 @@
 // even with this Mac off. Saving Settings copies the tokens to that repo's encrypted secrets.
 
 import { list } from '@vercel/blob'
-import { POSTERS, ytChannel, saveSchedule, uploadScheduledVideo, listSchedules, deleteSchedule } from './platforms.mjs'
+import { POSTERS, graph, ytChannel, saveSchedule, uploadScheduledVideo, listSchedules, deleteSchedule } from './platforms.mjs'
 import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -153,7 +153,8 @@ async function schedule({ file, platforms, at, test }) {
   }
   job.videoUrl = await uploadScheduledVideo(env, id, fs.readFileSync(full))
   await saveSchedule(env, job)
-  return job
+  const { videoUrl, ...pub } = job
+  return pub
 }
 
 // Results the cloud runner finished are copied into posts.json so the video list shows them.
