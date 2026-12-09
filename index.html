@@ -58,6 +58,15 @@
   .help { font-size: 13px; color: var(--muted) }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
   a { color: var(--army) }
+  .sched { padding: 8px 16px; font-size: 13px; border-left: 3px solid transparent }
+  .sched .t { font-weight: 600 }
+  .sched .m { color: var(--muted); font-size: 12px }
+  .sched .x { float: right; border: none; background: none; color: var(--muted); padding: 0 4px; font-size: 16px; line-height: 1 }
+  .sched.s-scheduled { border-left-color: var(--gold) } .sched.s-running { border-left-color: var(--warn) }
+  .sched.s-done { border-left-color: var(--ok) } .sched.s-partial, .sched.s-failed { border-left-color: var(--err) }
+  .schedrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px }
+  .schedrow input[type=datetime-local] { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px }
+  .schedrow .hint { color: var(--muted); font-size: 13px }
 </style>
 </head>
 <body>
@@ -69,6 +78,7 @@
 
 <div class="layout">
   <aside>
+    <div id="schedWrap" hidden><h2>Scheduled</h2><div id="schedList"></div></div>
     <h2>Videos</h2>
     <div id="videos"></div>
   </aside>
@@ -99,6 +109,10 @@
   <label>Blob read-write token: Vercel → Storage → <b>s2m-poster</b> → <code>.env.local</code> tab → <code>BLOB_READ_WRITE_TOKEN</code></label>
   <input type="password" id="BLOB_READ_WRITE_TOKEN" autocomplete="off" placeholder="vercel_blob_rw_…">
   <div id="st-blob" class="status"></div>
+
+  <h3>Cloud scheduler (GitHub Actions)</h3>
+  <div class="help">Scheduled posts go out from GitHub, so this Mac can be off. Saving tokens here also updates the copies GitHub uses.</div>
+  <div id="st-cloud" class="status"></div>
 
   <div class="actions">
     <button class="primary" id="saveSettings">Save &amp; check</button>
@@ -172,11 +186,18 @@ function select(v) {
     <button id="resetBtn">Reset text to suggestions</button>
     <span class="hint" id="hint"></span>
   </div>
+  <div class="schedrow">
+    <b>Or schedule it:</b>
+    <input type="datetime-local" id="when" value="${defaultWhen()}">
+    <button class="primary" id="schedBtn">Schedule</button>
+    <span class="hint">Posts from the cloud within ~10–15 min of this time, even if this Mac is off.</span>
+  </div>
   <div class="progress" id="progress"></div>`
   const save = () => { const o = {}; document.querySelectorAll('#main input, #main textarea, #main select').forEach((el) => o[el.id] = el.type === 'checkbox' ? el.checked : el.value); store.set('draft:' + v.file, o); refresh() }
   document.querySelectorAll('#main input, #main textarea, #main select').forEach((el) => el.addEventListener('input', save))
   $('#postBtn').onclick = () => go(false)
   $('#testBtn').onclick = () => go(true)
+  $('#schedBtn').onclick = scheduleIt
   $('#resetBtn').onclick = () => { localStorage.removeItem('draft:' + v.file); select(v) }
   refresh()
 }
@@ -195,7 +216,7 @@ function refresh() {
   const n = chosen().length
   const ytEmpty = $('#on-youtube').checked && !$('#yt-title').value.trim()
   $('#postBtn').textContent = n ? `Post to ${n} platform${n > 1 ? 's' : ''}` : 'Post'
-  $('#postBtn').disabled = $('#testBtn').disabled = !n || over || ytEmpty
+  $('#postBtn').disabled = $('#testBtn').disabled = $('#schedBtn').disabled = !n || over || ytEmpty
   $('#hint').textContent = over ? (tags > 30 ? 'Instagram allows at most 30 hashtags.' : 'A field is over its limit.') : ytEmpty ? 'YouTube needs a title.' : ''
 }
 
@@ -223,6 +244,65 @@ async function go(test) {
   } catch (e) { $('#progress').innerHTML = `<div class="status bad">${esc(e.message)}</div>`; refresh() }
 }
 
+function defaultWhen() {
+  // Tomorrow at 9:00 AM local time.
+  const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0)
+  return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+}
+const fmtWhen = (iso) => new Date(iso).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+
+async function scheduleIt() {
+  const platforms = payload(), names = Object.keys(platforms)
+  const at = new Date($('#when').value)
+  if (isNaN(at)) return alert('Pick a date and time.')
+  if (at < Date.now()) return alert('That time has already passed.')
+  const dup = scheduled.filter((j) => j.file === current.file && j.state === 'scheduled')
+  $('#cTitle').textContent = `Schedule for ${fmtWhen(at)}?`
+  $('#cBody').innerHTML = `<b>${esc(current.file)}</b> will be posted publicly to ${names.map((p) => NAMES[p]).join(', ')} at about that time`
+    + `${platforms.youtube ? ' (YouTube private until Google verifies the app)' : ''}. The text is locked in now: edits after this don't change it.`
+    + (dup.length ? `<div class="note">This video is already scheduled for ${dup.map((j) => fmtWhen(j.at)).join(', ')}.</div>` : '')
+  $('#cYes').textContent = 'Schedule'
+  const yes = await ask(); $('#cYes').textContent = 'Post'
+  if (!yes) return
+  $('#schedBtn').disabled = true
+  $('#progress').innerHTML = '<div class="status">Uploading the video to the cloud queue…</div>'
+  try {
+    await api('/api/schedule', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file: current.file, platforms, at: at.toISOString() }) })
+    $('#progress').innerHTML = `<div class="status ok">✓ Scheduled for ${esc(fmtWhen(at))}. It shows under “Scheduled” on the left.</div>`
+    loadSchedule()
+  } catch (e) { $('#progress').innerHTML = `<div class="status bad">${esc(e.message)}</div>` }
+  refresh()
+}
+
+let scheduled = []
+async function loadSchedule() {
+  try { scheduled = await api('/api/schedule') } catch { return }
+  const recent = scheduled.filter((j) => j.state === 'scheduled' || j.state === 'running' || Date.now() - Date.parse(j.finishedAt ?? j.updated) < 7 * 864e5)
+  $('#schedWrap').hidden = !recent.length
+  const label = { scheduled: 'Scheduled', running: 'Posting now…', done: 'Posted', partial: 'Partly failed', failed: 'Failed' }
+  $('#schedList').innerHTML = recent.map((j) => {
+    const plats = Object.entries(j.platforms).map(([p, s]) => {
+      const mark = s.state === 'done' ? '✓' : s.state === 'error' ? '✗' : '·'
+      const link = s.result?.url ? ` <a href="${esc(s.result.url)}" target="_blank">open</a>` : ''
+      return `<span title="${esc(s.error ?? s.result?.note ?? '')}">${mark} ${NAMES[p]}${link}</span>`
+    }).join(' &nbsp;')
+    const canX = j.state === 'scheduled' || j.state !== 'running'
+    return `<div class="sched s-${j.state}">${canX ? `<button class="x" data-id="${j.id}" data-st="${j.state}" title="${j.state === 'scheduled' ? 'Cancel' : 'Remove from list'}">×</button>` : ''}
+      <div class="t">${esc(j.file.replace(/\.(mp4|mov)$/i, ''))}${j.test ? ' (test)' : ''}</div>
+      <div class="m">${label[j.state]} · ${esc(fmtWhen(j.state === 'scheduled' ? j.at : j.finishedAt ?? j.at))}</div>
+      <div class="m">${plats}</div>
+      ${Object.values(j.platforms).filter((s) => s.error).map((s) => `<div class="m state-error">${esc(s.error)}</div>`).join('')}</div>`
+  }).join('')
+  document.querySelectorAll('.sched .x').forEach((b) => b.onclick = async () => {
+    if (b.dataset.st === 'scheduled' && !confirm('Cancel this scheduled post?')) return
+    try { await api('/api/schedule/' + b.dataset.id, { method: 'DELETE' }) } catch (e) { alert(e.message) }
+    loadSchedule()
+  })
+  // The video list shows results the cloud posted.
+  if (scheduled.some((j) => j.state !== 'scheduled')) { const f = current?.file; await loadVideos(); if (f) current = videos.find((v) => v.file === f) ?? current }
+}
+setInterval(loadSchedule, 60_000)
+
 function ask() {
   return new Promise((ok) => { const d = $('#confirm'); d.showModal(); $('#cYes').onclick = () => { d.close(); ok(true) }; $('#cNo').onclick = () => { d.close(); ok(false) } })
 }
@@ -245,7 +325,7 @@ async function openSettings() {
   $('#settings').showModal(); checkStatus()
 }
 async function checkStatus() {
-  for (const k of ['meta', 'youtube', 'blob']) { $('#st-' + k).className = 'status'; $('#st-' + k).textContent = 'Checking…' }
+  for (const k of ['meta', 'youtube', 'blob', 'cloud']) { $('#st-' + k).className = 'status'; $('#st-' + k).textContent = 'Checking…' }
   const st = await api('/api/status')
   for (const [k, v] of Object.entries(st)) { const el = $('#st-' + k); el.className = 'status ' + (v.ok ? 'ok' : 'bad'); el.textContent = (v.ok ? '✓ ' : '✗ ') + v.msg }
 }
@@ -258,7 +338,7 @@ $('#saveSettings').onclick = async () => {
 }
 $('#connectYT').onclick = () => { location.href = '/oauth/youtube/start' }
 
-loadVideos().then(() => { if (location.hash === '#settings') { history.replaceState(null, '', '/'); openSettings() } })
+loadVideos().then(loadSchedule).then(() => { if (location.hash === '#settings') { history.replaceState(null, '', '/'); openSettings() } })
 </script>
 </body>
 </html>
