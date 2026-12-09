@@ -1,0 +1,36 @@
+# Posts S2M Poster videos whose scheduled time has come. Runs every 10 minutes
+# (GitHub may start a run a few minutes late when it's busy).
+name: scheduler
+on:
+  schedule: [{ cron: "*/10 * * * *" }]
+  workflow_dispatch:
+concurrency: { group: scheduler, cancel-in-progress: false }
+permissions: { contents: read, actions: write }
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: Post due videos
+        run: node runner.mjs
+        env:
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          META_PAGE_ID: ${{ secrets.META_PAGE_ID }}
+          META_IG_USER_ID: ${{ secrets.META_IG_USER_ID }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+      # GitHub turns off scheduled workflows after 60 days without commits. Re-enabling it
+      # once a day keeps it on.
+      - name: Keep the schedule switched on
+        if: always()
+        run: |
+          if [ "$(date -u +%H%M)" \< "0010" ]; then
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/scheduler.yml/enable" && echo "kept alive"
+          fi
+        env: { GH_TOKEN: "${{ github.token }}" }

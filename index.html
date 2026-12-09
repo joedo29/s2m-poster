@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S2M Poster</title>
+<style>
+  :root {
+    --bg: #F9F5EE; --panel: #FFFFFF; --ink: #1A1F14; --muted: #6B7565; --line: #DDD6C6;
+    --army: #2D4A1E; --gold: #C9A84C; --gold-dim: rgba(201,168,76,.15);
+    --ok: #2E7D32; --err: #B3261E; --warn: #9A6B00;
+  }
+  * { box-sizing: border-box }
+  body { margin: 0; font: 15px/1.45 -apple-system, "Helvetica Neue", Helvetica, sans-serif; background: var(--bg); color: var(--ink) }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; background: var(--ink); color: #fff }
+  header h1 { margin: 0; font: 700 18px/1 Georgia, serif; letter-spacing: .02em }
+  header h1 span { color: var(--gold) }
+  header .grow { flex: 1 }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: #fff; padding: 8px 14px }
+  button.primary { background: var(--army); color: #fff; border-color: var(--army); font-weight: 600 }
+  button.gold { background: var(--gold); border-color: var(--gold); color: var(--ink); font-weight: 600 }
+  button:disabled { opacity: .5; cursor: default }
+  header button { background: transparent; color: #fff; border-color: #444 }
+  .layout { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 52px) }
+  aside { border-right: 1px solid var(--line); background: #fff; overflow-y: auto; max-height: calc(100vh - 52px) }
+  aside h2 { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 16px 16px 8px }
+  .vid { padding: 10px 16px; border-left: 3px solid transparent; cursor: pointer }
+  .vid:hover { background: var(--bg) }
+  .vid.sel { background: var(--gold-dim); border-left-color: var(--gold) }
+  .vid .t { font-weight: 600; font-size: 14px }
+  .vid .m { font-size: 12px; color: var(--muted); margin-top: 2px }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 99px; background: #E6F0E3; color: var(--army); margin-right: 4px }
+  main { padding: 24px; overflow-y: auto; max-height: calc(100vh - 52px) }
+  .top { display: grid; grid-template-columns: 220px 1fr; gap: 24px; align-items: start }
+  video { width: 220px; aspect-ratio: 9/16; background: #000; border-radius: 12px }
+  .cards { display: grid; gap: 16px }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px }
+  .card.off { opacity: .55 }
+  .card h3 { margin: 0 0 10px; font-size: 16px; display: flex; align-items: center; gap: 10px }
+  .card h3 .sub { font-weight: 400; font-size: 13px; color: var(--muted) }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 0 4px }
+  input[type=text], input[type=password], textarea, select { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff }
+  textarea { min-height: 120px; resize: vertical }
+  .count { font-size: 11px; color: var(--muted); text-align: right }
+  .count.over { color: var(--err); font-weight: 600 }
+  .note { font-size: 13px; color: var(--warn); background: #FFF6DD; border-radius: 8px; padding: 8px 10px; margin-top: 8px }
+  .actions { display: flex; gap: 10px; align-items: center; margin: 20px 0 }
+  .actions .hint { color: var(--muted); font-size: 13px }
+  .progress .row { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line) }
+  .state-running { color: var(--warn) } .state-done { color: var(--ok) } .state-error { color: var(--err) }
+  .log { font: 12px/1.5 ui-monospace, Menlo, monospace; color: var(--muted) }
+  .empty { color: var(--muted); padding: 40px; text-align: center }
+  dialog { border: none; border-radius: 14px; padding: 0; width: min(640px, 92vw); box-shadow: 0 20px 60px rgba(0,0,0,.3) }
+  dialog .in { padding: 22px }
+  dialog h2 { margin: 0 0 6px; font: 700 20px Georgia, serif }
+  .status { font-size: 13px; padding: 8px 10px; border-radius: 8px; margin-top: 8px }
+  .status.ok { background: #E6F0E3; color: var(--ok) } .status.bad { background: #FBE9E7; color: var(--err) }
+  .help { font-size: 13px; color: var(--muted) }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+  a { color: var(--army) }
+</style>
+</head>
+<body>
+<header>
+  <h1>S2M <span>Poster</span></h1>
+  <div class="grow"></div>
+  <button id="openSettings">Settings</button>
+</header>
+
+<div class="layout">
+  <aside>
+    <h2>Videos</h2>
+    <div id="videos"></div>
+  </aside>
+  <main id="main"><div class="empty">Pick a video on the left.</div></main>
+</div>
+
+<dialog id="settings"><div class="in">
+  <h2>Settings</h2>
+  <p class="help">Saved only on this Mac, in <code>tools/poster/.env</code>.</p>
+
+  <h3>Facebook &amp; Instagram</h3>
+  <label>Meta access token (same one the blog routine uses: <code>META_ACCESS_TOKEN</code>)</label>
+  <input type="password" id="META_ACCESS_TOKEN" autocomplete="off" placeholder="paste token">
+  <div class="row2">
+    <div><label>Facebook Page ID</label><input type="text" id="META_PAGE_ID"></div>
+    <div><label>Instagram user ID</label><input type="text" id="META_IG_USER_ID"></div>
+  </div>
+  <div id="st-meta" class="status"></div>
+
+  <h3>YouTube</h3>
+  <div class="row2">
+    <div><label>Google client ID</label><input type="text" id="GOOGLE_CLIENT_ID" autocomplete="off"></div>
+    <div><label>Google client secret</label><input type="password" id="GOOGLE_CLIENT_SECRET" autocomplete="off"></div>
+  </div>
+  <div id="st-youtube" class="status"></div>
+
+  <h3>Instagram video hosting (Vercel Blob)</h3>
+  <label>Blob read-write token: Vercel → Storage → <b>s2m-poster</b> → <code>.env.local</code> tab → <code>BLOB_READ_WRITE_TOKEN</code></label>
+  <input type="password" id="BLOB_READ_WRITE_TOKEN" autocomplete="off" placeholder="vercel_blob_rw_…">
+  <div id="st-blob" class="status"></div>
+
+  <div class="actions">
+    <button class="primary" id="saveSettings">Save &amp; check</button>
+    <button id="connectYT">Connect YouTube</button>
+    <div class="grow"></div>
+    <button id="closeSettings">Close</button>
+  </div>
+</div></dialog>
+
+<dialog id="confirm"><div class="in">
+  <h2 id="cTitle">Post now?</h2>
+  <div id="cBody" class="help"></div>
+  <div class="actions"><button class="primary" id="cYes">Post</button><button id="cNo">Cancel</button></div>
+</div></dialog>
+
+<script>
+const $ = (s) => document.querySelector(s)
+const LIMITS = { ytTitle: 100, ytDesc: 5000, igCaption: 2200, fbDesc: 5000 }
+const NAMES = { facebook: 'Facebook Page', instagram: 'Instagram', youtube: 'YouTube' }
+let videos = [], current = null
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const api = async (p, opts) => { const r = await fetch(p, opts); const j = await r.json(); if (!r.ok) throw new Error(j.error ?? r.status); return j }
+const store = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} } }
+
+async function loadVideos() {
+  videos = await api('/api/videos')
+  $('#videos').innerHTML = videos.length ? videos.map((v, i) => {
+    const posted = Object.keys(v.posted).map((p) => `<span class="badge">✓ ${NAMES[p]}</span>`).join('')
+    return `<div class="vid ${current?.file === v.file ? 'sel' : ''}" data-i="${i}">
+      <div class="t">${esc(v.file.replace(/\.(mp4|mov)$/i, ''))}</div>
+      <div class="m">${(v.size / 1e6).toFixed(1)} MB · ${new Date(v.modified).toLocaleDateString()}</div>
+      ${posted ? `<div class="m">${posted}</div>` : ''}</div>`
+  }).join('') : '<div class="empty">No videos in S2M Studio/Video yet.</div>'
+  document.querySelectorAll('.vid').forEach((el) => el.onclick = () => select(videos[+el.dataset.i]))
+}
+
+function select(v) {
+  current = v
+  document.querySelectorAll('.vid').forEach((el) => el.classList.toggle('sel', videos[+el.dataset.i] === v))
+  const d = store.get('draft:' + v.file) ?? {}
+  const s = v.suggest
+  const val = (k, def) => d[k] ?? def
+  const posted = (p) => v.posted[p] ? `<span class="sub">posted ${new Date(v.posted[p].at).toLocaleDateString()}${v.posted[p].url ? ` · <a href="${esc(v.posted[p].url)}" target="_blank">open</a>` : ''}</span>` : ''
+  $('#main').innerHTML = `
+  <div class="top">
+    <video src="/video/${encodeURIComponent(v.file)}" controls preload="metadata"></video>
+    <div class="cards">
+      ${s.script ? `<div class="help">Text below is pre-filled from <code>${esc(s.script)}</code>. Edits are kept for this video.</div>` : '<div class="note">No matching script found, so the text fields start mostly empty.</div>'}
+      <div class="card" data-p="youtube">
+        <h3><input type="checkbox" id="on-youtube" ${val('on-youtube', true) ? 'checked' : ''}> YouTube Short ${posted('youtube')}</h3>
+        <label>Title</label><input type="text" id="yt-title" value="${esc(val('yt-title', s.youtube.title))}" data-max="${LIMITS.ytTitle}"><div class="count"></div>
+        <label>Description</label><textarea id="yt-desc" data-max="${LIMITS.ytDesc}">${esc(val('yt-desc', s.youtube.description))}</textarea><div class="count"></div>
+        <label>Visibility</label>
+        <select id="yt-privacy">${['public', 'unlisted', 'private'].map((o) => `<option ${val('yt-privacy', 'public') === o ? 'selected' : ''}>${o}</option>`).join('')}</select>
+        <div class="note">Until Google verifies your app, YouTube forces API uploads to <b>private</b>. After posting, switch it to public in YouTube Studio.</div>
+      </div>
+      <div class="card" data-p="facebook">
+        <h3><input type="checkbox" id="on-facebook" ${val('on-facebook', true) ? 'checked' : ''}> Facebook Page Reel ${posted('facebook')}</h3>
+        <label>Description (Reels show no separate title)</label><textarea id="fb-desc" data-max="${LIMITS.fbDesc}">${esc(val('fb-desc', s.facebook.description))}</textarea><div class="count"></div>
+      </div>
+      <div class="card" data-p="instagram">
+        <h3><input type="checkbox" id="on-instagram" ${val('on-instagram', true) ? 'checked' : ''}> Instagram Reel ${posted('instagram')}</h3>
+        <label>Caption (links aren't clickable on Instagram)</label><textarea id="ig-caption" data-max="${LIMITS.igCaption}">${esc(val('ig-caption', s.instagram.caption))}</textarea><div class="count"></div>
+      </div>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="gold" id="postBtn">Post</button>
+    <button id="testBtn">Test run (posts nothing)</button>
+    <button id="resetBtn">Reset text to suggestions</button>
+    <span class="hint" id="hint"></span>
+  </div>
+  <div class="progress" id="progress"></div>`
+  const save = () => { const o = {}; document.querySelectorAll('#main input, #main textarea, #main select').forEach((el) => o[el.id] = el.type === 'checkbox' ? el.checked : el.value); store.set('draft:' + v.file, o); refresh() }
+  document.querySelectorAll('#main input, #main textarea, #main select').forEach((el) => el.addEventListener('input', save))
+  $('#postBtn').onclick = () => go(false)
+  $('#testBtn').onclick = () => go(true)
+  $('#resetBtn').onclick = () => { localStorage.removeItem('draft:' + v.file); select(v) }
+  refresh()
+}
+
+function chosen() { return ['youtube', 'facebook', 'instagram'].filter((p) => $('#on-' + p)?.checked) }
+
+function refresh() {
+  let over = false
+  document.querySelectorAll('[data-max]').forEach((el) => {
+    const n = el.value.length, max = +el.dataset.max, c = el.nextElementSibling
+    c.textContent = `${n} / ${max}`; c.classList.toggle('over', n > max); if (n > max) over = true
+  })
+  const tags = ($('#ig-caption')?.value.match(/#\w+/g) ?? []).length
+  if (tags > 30) over = true
+  document.querySelectorAll('.card').forEach((c) => c.classList.toggle('off', !$('#on-' + c.dataset.p).checked))
+  const n = chosen().length
+  const ytEmpty = $('#on-youtube').checked && !$('#yt-title').value.trim()
+  $('#postBtn').textContent = n ? `Post to ${n} platform${n > 1 ? 's' : ''}` : 'Post'
+  $('#postBtn').disabled = $('#testBtn').disabled = !n || over || ytEmpty
+  $('#hint').textContent = over ? (tags > 30 ? 'Instagram allows at most 30 hashtags.' : 'A field is over its limit.') : ytEmpty ? 'YouTube needs a title.' : ''
+}
+
+function payload() {
+  const p = {}
+  if ($('#on-youtube').checked) p.youtube = { title: $('#yt-title').value.trim(), description: $('#yt-desc').value, privacy: $('#yt-privacy').value }
+  if ($('#on-facebook').checked) p.facebook = { description: $('#fb-desc').value }
+  if ($('#on-instagram').checked) p.instagram = { caption: $('#ig-caption').value }
+  return p
+}
+
+async function go(test) {
+  const platforms = payload(), names = Object.keys(platforms)
+  const again = names.filter((p) => current.posted[p])
+  if (!test) {
+    $('#cTitle').textContent = `Post to ${names.map((p) => NAMES[p]).join(', ')}?`
+    $('#cBody').innerHTML = `This publishes <b>${esc(current.file)}</b> publicly${platforms.youtube ? ` (YouTube as ${esc(platforms.youtube.privacy)}, or private until Google verifies the app)` : ''}.`
+      + (again.length ? `<div class="note">Already posted to ${again.map((p) => NAMES[p]).join(', ')}. Posting again makes a duplicate.</div>` : '')
+    if (!(await ask())) return
+  }
+  $('#postBtn').disabled = $('#testBtn').disabled = true
+  try {
+    const { id } = await api('/api/post', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file: current.file, platforms, test }) })
+    poll(id, test)
+  } catch (e) { $('#progress').innerHTML = `<div class="status bad">${esc(e.message)}</div>`; refresh() }
+}
+
+function ask() {
+  return new Promise((ok) => { const d = $('#confirm'); d.showModal(); $('#cYes').onclick = () => { d.close(); ok(true) }; $('#cNo').onclick = () => { d.close(); ok(false) } })
+}
+
+async function poll(id, test) {
+  const job = await api('/api/jobs/' + id)
+  $('#progress').innerHTML = `<h3>${test ? 'Test run' : 'Posting'}</h3>` + Object.entries(job.platforms).map(([p, s]) => `
+    <div class="row"><div><b>${NAMES[p]}</b><div class="state-${s.state}">${{ running: 'working…', done: test ? 'test passed' : 'posted', error: 'failed' }[s.state]}</div></div>
+    <div>${s.result?.url ? `<a href="${esc(s.result.url)}" target="_blank">${esc(s.result.url)}</a><br>` : ''}${s.result?.note ? `<div>${esc(s.result.note)}</div>` : ''}${s.error ? `<div class="state-error">${esc(s.error)}</div>` : ''}
+    <div class="log">${s.log.map((l) => esc(l.msg)).join('<br>')}</div></div></div>`).join('')
+  if (Object.values(job.platforms).some((s) => s.state === 'running')) return setTimeout(() => poll(id, test), 1500)
+  const file = current.file
+  await loadVideos(); current = videos.find((v) => v.file === file) ?? current; refresh()
+}
+
+// ---- settings
+const KEYS = ['META_ACCESS_TOKEN', 'META_PAGE_ID', 'META_IG_USER_ID', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'BLOB_READ_WRITE_TOKEN']
+async function openSettings() {
+  const s = await api('/api/settings'); KEYS.forEach((k) => $('#' + k).value = s[k] ?? '')
+  $('#settings').showModal(); checkStatus()
+}
+async function checkStatus() {
+  for (const k of ['meta', 'youtube', 'blob']) { $('#st-' + k).className = 'status'; $('#st-' + k).textContent = 'Checking…' }
+  const st = await api('/api/status')
+  for (const [k, v] of Object.entries(st)) { const el = $('#st-' + k); el.className = 'status ' + (v.ok ? 'ok' : 'bad'); el.textContent = (v.ok ? '✓ ' : '✗ ') + v.msg }
+}
+$('#openSettings').onclick = openSettings
+$('#closeSettings').onclick = () => $('#settings').close()
+$('#saveSettings').onclick = async () => {
+  await api('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(KEYS.map((k) => [k, $('#' + k).value]))) })
+  const s = await api('/api/settings'); KEYS.forEach((k) => $('#' + k).value = s[k] ?? '')
+  checkStatus()
+}
+$('#connectYT').onclick = () => { location.href = '/oauth/youtube/start' }
+
+loadVideos().then(() => { if (location.hash === '#settings') { history.replaceState(null, '', '/'); openSettings() } })
+</script>
+</body>
+</html>

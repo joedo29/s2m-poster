@@ -1,0 +1,9 @@
+{
+  "name": "s2m-poster",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "dependencies": {
+    "@vercel/blob": "^2.9.0"
+  }
+}

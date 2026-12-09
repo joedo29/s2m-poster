@@ -1,0 +1,7 @@
+# secrets and personal data: never commit
+.env
+.env.*
+youtube-token.json
+posts.json
+node_modules/
+.DS_Store
