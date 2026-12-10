@@ -11,7 +11,8 @@
 // even with this Mac off. Saving Settings copies the tokens to that repo's encrypted secrets.
 
 import { list } from '@vercel/blob'
-import { POSTERS, graph, ytChannel, saveSchedule, uploadScheduledVideo, listSchedules, deleteSchedule } from './platforms.mjs'
+import { POSTERS, graph, ytChannel, saveSchedule, uploadScheduledVideo, listSchedules, deleteSchedule,
+  tiktokAuthUrl, tiktokExchangeCode, tiktokUser, tiktokCreatorInfo, deleteTikTokLogin } from './platforms.mjs'
 import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -32,8 +33,10 @@ const GH = fs.existsSync('/opt/homebrew/bin/gh') ? '/opt/homebrew/bin/gh' : 'gh'
 const SITE = 'https://www.soldiertomillionaire.com'
 
 // ---------------------------------------------------------------- settings
-const SETTING_KEYS = ['META_ACCESS_TOKEN', 'META_PAGE_ID', 'META_IG_USER_ID', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'BLOB_READ_WRITE_TOKEN']
-const SECRET_KEYS = new Set(['META_ACCESS_TOKEN', 'GOOGLE_CLIENT_SECRET', 'BLOB_READ_WRITE_TOKEN'])
+const SETTING_KEYS = ['META_ACCESS_TOKEN', 'META_PAGE_ID', 'META_IG_USER_ID', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'BLOB_READ_WRITE_TOKEN',
+  'TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_TOKEN_KEY']
+const SECRET_KEYS = new Set(['META_ACCESS_TOKEN', 'GOOGLE_CLIENT_SECRET', 'BLOB_READ_WRITE_TOKEN', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_TOKEN_KEY'])
+const TT_REDIRECT = `http://127.0.0.1:${4747}/oauth/tiktok/` // must match the app's Login Kit redirect URI exactly
 const DEFAULTS = { META_PAGE_ID: '1219363051260407', META_IG_USER_ID: '17841400522360515' }
 
 function readEnv() {
@@ -225,9 +228,12 @@ async function checkStatus() {
   else { try { out.youtube = { ok: true, msg: `Connected to channel "${await ytChannel(env)}"` } } catch (e) { out.youtube = { ok: false, msg: e.message } } }
   if (!env.BLOB_READ_WRITE_TOKEN) out.blob = { ok: false, msg: 'No Blob token saved yet (needed for Instagram)' }
   else {
-    try { const r = await list({ token: env.BLOB_READ_WRITE_TOKEN, limit: 5 }); out.blob = { ok: true, msg: `Blob store reachable · ${r.blobs.length ? `${r.blobs.length}+ leftover file(s)` : 'empty'}` } }
+    try { const r = await list({ token: env.BLOB_READ_WRITE_TOKEN, prefix: 'instagram/', limit: 5 }); out.blob = { ok: true, msg: `Blob store reachable${r.blobs.length ? ` · ${r.blobs.length} leftover Instagram file(s) to delete` : ''}` } }
     catch (e) { out.blob = { ok: false, msg: `Blob token rejected: ${e.message}` } }
   }
+  if (!env.TIKTOK_CLIENT_KEY || !env.TIKTOK_CLIENT_SECRET) out.tiktok = { ok: false, msg: 'TikTok client key and secret not saved yet' }
+  else if (!env.TIKTOK_TOKEN_KEY) out.tiktok = { ok: false, msg: 'Not connected yet. Click "Connect TikTok".' }
+  else { try { const u = await tiktokUser(env); out.tiktok = { ok: true, msg: `Connected as "${u.display_name}"`, avatar: u.avatar_url } } catch (e) { out.tiktok = { ok: false, msg: e.message } } }
   out.cloud = await cloudStatus()
   return out
 }
@@ -291,6 +297,26 @@ const server = http.createServer(async (req, res) => {
       const job = jobs.get(url.pathname.split('/').pop())
       return job ? send(res, 200, job) : send(res, 404, { error: 'unknown job' })
     }
+    if (url.pathname === '/api/tiktok/creator') {
+      try { return send(res, 200, await tiktokCreatorInfo(readEnv())) } catch (e) { return send(res, 400, { error: e.message }) }
+    }
+    if (url.pathname === '/api/tiktok/disconnect' && req.method === 'POST') { await deleteTikTokLogin(readEnv()); return send(res, 200, { ok: true }) }
+    if (url.pathname === '/oauth/tiktok/start') {
+      const env = readEnv()
+      if (!env.TIKTOK_CLIENT_KEY || !env.TIKTOK_CLIENT_SECRET) return send(res, 400, 'Save the TikTok client key and secret first.', 'text/plain')
+      if (!env.BLOB_READ_WRITE_TOKEN) return send(res, 400, 'Save the Vercel Blob token first (the TikTok login is stored there, encrypted).', 'text/plain')
+      if (!env.TIKTOK_TOKEN_KEY) { env.TIKTOK_TOKEN_KEY = crypto.randomBytes(32).toString('hex'); writeEnv(env); await syncSecrets(['TIKTOK_TOKEN_KEY']).catch(() => {}) }
+      ttOauth = { state: crypto.randomBytes(16).toString('hex'), verifier: crypto.randomBytes(48).toString('base64url') }
+      res.writeHead(302, { Location: tiktokAuthUrl(env, TT_REDIRECT, ttOauth.state, ttOauth.verifier) }); return res.end()
+    }
+    if (url.pathname === '/oauth/tiktok/' || url.pathname === '/oauth/tiktok') {
+      if (!ttOauth || url.searchParams.get('state') !== ttOauth.state) return send(res, 400, 'Login link expired. Go back and click Connect TikTok again.', 'text/plain')
+      const { verifier } = ttOauth; ttOauth = null
+      if (url.searchParams.get('error')) return send(res, 400, `TikTok login cancelled: ${url.searchParams.get('error_description') || url.searchParams.get('error')}`, 'text/plain')
+      const login = await tiktokExchangeCode(readEnv(), url.searchParams.get('code'), TT_REDIRECT, verifier)
+      if (!String(login.scope).includes('video.publish')) return send(res, 400, 'Connected, but TikTok did not grant posting permission. Click Connect TikTok again and allow posting.', 'text/plain')
+      res.writeHead(302, { Location: '/#settings' }); return res.end()
+    }
     if (url.pathname === '/oauth/youtube/start') {
       const env = readEnv()
       if (!env.GOOGLE_CLIENT_ID) return send(res, 400, 'Save the Google client ID and secret first.', 'text/plain')
@@ -318,7 +344,7 @@ const server = http.createServer(async (req, res) => {
     send(res, 404, { error: 'not found' })
   } catch (e) { send(res, 500, { error: e.message }) }
 })
-let oauthState = null
+let oauthState = null, ttOauth = null
 
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`S2M Poster running at ${ORIGIN}  (Ctrl+C to stop)`)

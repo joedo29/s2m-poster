@@ -1,8 +1,9 @@
-// Posting to Facebook (Page Reel), Instagram (Reel) and YouTube (Short), plus the cloud
+// Posting to Facebook (Page Reel), Instagram (Reel), YouTube (Short) and TikTok, plus the cloud
 // schedule queue. Shared by server.mjs (on the Mac) and runner.mjs (GitHub Actions).
 //
 // Every function takes the settings as `env`: META_ACCESS_TOKEN, META_PAGE_ID, META_IG_USER_ID,
-// GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, YT_REFRESH_TOKEN, BLOB_READ_WRITE_TOKEN.
+// GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, YT_REFRESH_TOKEN, BLOB_READ_WRITE_TOKEN,
+// TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, TIKTOK_TOKEN_KEY.
 
 import { put, del, list } from '@vercel/blob'
 import crypto from 'node:crypto'
@@ -158,7 +159,154 @@ export async function postYouTube({ env, text, log, buf, test }) {
   return { id: v.id, url: `https://youtube.com/shorts/${v.id}`, note }
 }
 
-export const POSTERS = { facebook: postFacebook, instagram: postInstagram, youtube: postYouTube }
+// ---------------------------------------------------------------- TikTok
+// Login: Login Kit for Desktop (PKCE, 127.0.0.1 redirect). TikTok replaces the refresh token on
+// every refresh, and both this Mac and the cloud runner need the current one, so the login is
+// kept AES-256-GCM encrypted in the Blob store (tokens/tiktok.enc). The key (TIKTOK_TOKEN_KEY)
+// lives only in tools/poster/.env and the repo's encrypted secrets.
+const TT_API = 'https://open.tiktokapis.com/v2'
+const TT_TOKEN_PATH = 'tokens/tiktok.enc'
+
+function ttKey(env) {
+  if (!env.TIKTOK_TOKEN_KEY) throw new Error('TikTok is not connected. Use "Connect TikTok" in Settings.')
+  return Buffer.from(env.TIKTOK_TOKEN_KEY, 'hex')
+}
+export async function saveTikTokLogin(env, login) {
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', ttKey(env), iv)
+  const body = Buffer.concat([iv, c.update(JSON.stringify(login), 'utf8'), c.final(), c.getAuthTag()])
+  await put(TT_TOKEN_PATH, body, { ...blobOpts(env, 'application/octet-stream') })
+}
+export async function loadTikTokLogin(env) {
+  const key = ttKey(env)
+  const r = await list({ token: env.BLOB_READ_WRITE_TOKEN, prefix: TT_TOKEN_PATH, limit: 1 })
+  if (!r.blobs.length) throw new Error('TikTok is not connected. Use "Connect TikTok" in Settings.')
+  const res = await fetch(r.blobs[0].url + '?v=' + Date.now(), { cache: 'no-store' })
+  const buf = Buffer.from(await res.arrayBuffer())
+  const d = crypto.createDecipheriv('aes-256-gcm', key, buf.subarray(0, 12))
+  d.setAuthTag(buf.subarray(buf.length - 16))
+  return JSON.parse(Buffer.concat([d.update(buf.subarray(12, buf.length - 16)), d.final()]).toString('utf8'))
+}
+export async function deleteTikTokLogin(env) {
+  const r = await list({ token: env.BLOB_READ_WRITE_TOKEN, prefix: TT_TOKEN_PATH, limit: 1 })
+  if (r.blobs.length) await del(r.blobs[0].url, { token: env.BLOB_READ_WRITE_TOKEN })
+}
+
+async function ttToken(env, form) {
+  const res = await fetch(TT_API + '/oauth/token/', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_key: env.TIKTOK_CLIENT_KEY, client_secret: env.TIKTOK_CLIENT_SECRET, ...form }),
+  })
+  const j = await res.json().catch(() => ({}))
+  if (!res.ok || j.error || !j.access_token) throw new Error(j.error_description || j.error || 'TikTok token request failed (HTTP ' + res.status + ')')
+  return {
+    open_id: j.open_id, scope: j.scope, access_token: j.access_token, refresh_token: j.refresh_token,
+    expires_at: Date.now() + j.expires_in * 1000, refresh_expires_at: Date.now() + j.refresh_expires_in * 1000,
+  }
+}
+// PKCE: TikTok's desktop flow uses the hex-encoded SHA-256 of the verifier as the challenge.
+export function tiktokAuthUrl(env, redirectUri, state, verifier) {
+  const u = new URL('https://www.tiktok.com/v2/auth/authorize/')
+  Object.entries({
+    client_key: env.TIKTOK_CLIENT_KEY, scope: 'user.info.basic,video.publish', response_type: 'code', redirect_uri: redirectUri, state,
+    code_challenge: crypto.createHash('sha256').update(verifier).digest('hex'), code_challenge_method: 'S256',
+  }).forEach(([k, v]) => u.searchParams.set(k, v))
+  return u.toString()
+}
+export async function tiktokExchangeCode(env, code, redirectUri, verifier) {
+  const login = await ttToken(env, { code, grant_type: 'authorization_code', redirect_uri: redirectUri, code_verifier: verifier })
+  await saveTikTokLogin(env, login)
+  return login
+}
+async function ttAccessToken(env) {
+  const login = await loadTikTokLogin(env)
+  if (login.expires_at > Date.now() + 5 * 60_000) return login.access_token
+  if (login.refresh_expires_at < Date.now()) throw new Error('TikTok login expired. Reconnect TikTok in Settings.')
+  const fresh = await ttToken(env, { grant_type: 'refresh_token', refresh_token: login.refresh_token })
+  await saveTikTokLogin(env, fresh)
+  return fresh.access_token
+}
+async function tt(env, path, body, method = 'POST') {
+  const at = await ttAccessToken(env)
+  const res = await fetch(TT_API + path, {
+    method, headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json; charset=UTF-8' },
+    body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
+  })
+  const j = await res.json().catch(() => ({}))
+  if (j.error && j.error.code !== 'ok') throw new Error(TT_ERRORS[j.error.code] ?? (j.error.message || j.error.code))
+  if (!res.ok) throw new Error('TikTok HTTP ' + res.status)
+  return j.data
+}
+const TT_ERRORS = {
+  unaudited_client_can_only_post_to_private_accounts: 'Until TikTok approves the app, your TikTok account must be set to Private to post.',
+  spam_risk_too_many_posts: 'TikTok says this account has hit its daily posting limit. Try again tomorrow.',
+  spam_risk_user_banned_from_posting: 'TikTok has blocked this account from posting through apps right now.',
+  reached_active_user_cap: "TikTok's daily limit for this app's users was reached. Try again tomorrow.",
+  access_token_invalid: 'TikTok login expired. Reconnect TikTok in Settings.',
+  scope_not_authorized: 'TikTok did not grant posting permission. Reconnect TikTok in Settings and allow posting.',
+  privacy_level_option_mismatch: 'That privacy choice is not allowed for this account. Pick another one.',
+}
+
+// Login Kit (user.info.basic): who is connected.
+export async function tiktokUser(env) {
+  const d = await tt(env, '/user/info/?fields=open_id,avatar_url,display_name', null, 'GET')
+  return d.user
+}
+// Must be called each time the posting panel is shown (TikTok's content-sharing rules).
+export async function tiktokCreatorInfo(env) {
+  return tt(env, '/post/publish/creator_info/query/', {})
+}
+
+// Direct Post with FILE_UPLOAD. text = { caption, privacy_level, allow_comment, allow_duet,
+// allow_stitch, brand_organic, brand_content }, all chosen by the creator in the panel.
+export async function postTikTok({ env, text, log, buf, test }) {
+  log('Checking the TikTok account')
+  const info = await tiktokCreatorInfo(env)
+  if (!info.privacy_level_options?.includes(text.privacy_level)) throw new Error('Pick who can see the video (TikTok privacy). The choices come from your account.')
+  if (text.brand_content && text.privacy_level === 'SELF_ONLY') throw new Error('Branded content cannot be posted as "Only me".')
+  if (test) return { id: null, url: null, note: 'Connected to @' + info.creator_username + '. Nothing was uploaded.' }
+  const MB = 1024 * 1024
+  const chunk = buf.length <= 64 * MB ? buf.length : 10 * MB // one piece up to 64 MB (TikTok max per piece)
+  const count = Math.max(1, Math.floor(buf.length / chunk))
+  log('Starting the upload')
+  const init = await tt(env, '/post/publish/video/init/', {
+    post_info: {
+      title: text.caption ?? '', privacy_level: text.privacy_level,
+      disable_comment: !text.allow_comment || !!info.comment_disabled,
+      disable_duet: !text.allow_duet || !!info.duet_disabled,
+      disable_stitch: !text.allow_stitch || !!info.stitch_disabled,
+      brand_organic_toggle: !!text.brand_organic, brand_content_toggle: !!text.brand_content,
+      video_cover_timestamp_ms: 1000,
+    },
+    source_info: { source: 'FILE_UPLOAD', video_size: buf.length, chunk_size: chunk, total_chunk_count: count },
+  })
+  for (let i = 0; i < count; i++) {
+    const start = i * chunk, end = i === count - 1 ? buf.length : start + chunk
+    log('Uploading ' + (count > 1 ? 'part ' + (i + 1) + ' of ' + count + ', ' : '') + ((end - start) / 1e6).toFixed(1) + ' MB')
+    const r = await fetch(init.upload_url, {
+      method: 'PUT', body: buf.subarray(start, end),
+      headers: { 'Content-Type': 'video/mp4', 'Content-Length': String(end - start), 'Content-Range': 'bytes ' + start + '-' + (end - 1) + '/' + buf.length },
+    })
+    if (!r.ok) throw new Error('TikTok upload failed (HTTP ' + r.status + ')')
+  }
+  for (let i = 0; ; i++) {
+    const s = await tt(env, '/post/publish/status/fetch/', { publish_id: init.publish_id })
+    if (s.status === 'PUBLISH_COMPLETE') {
+      const id = s.publicaly_available_post_id?.[0]
+      const priv = text.privacy_level === 'SELF_ONLY'
+      return {
+        id: id ? String(id) : init.publish_id,
+        url: id ? 'https://www.tiktok.com/@' + info.creator_username + '/video/' + id : null,
+        note: priv ? 'Posted as "Only me". It is on your TikTok profile, visible only to you.' : 'Posted. TikTok can take a few minutes before it shows on your profile.',
+      }
+    }
+    if (s.status === 'FAILED') throw new Error('TikTok could not post it: ' + (s.fail_reason ?? 'unknown reason'))
+    if (i >= 72) throw new Error('TikTok is still processing after 6 minutes. Check your TikTok profile before posting again.')
+    if (i % 3 === 0) log('TikTok is processing… (' + s.status + ')')
+    await sleep(5000)
+  }
+}
+
+export const POSTERS = { facebook: postFacebook, instagram: postInstagram, youtube: postYouTube, tiktok: postTikTok }
 
 // ---------------------------------------------------------------- cloud schedule queue
 // Each scheduled post is two files in the Blob store: schedule/<id>.mp4 (the video, deleted after
