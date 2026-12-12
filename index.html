@@ -171,6 +171,32 @@ async function loadVideos() {
   document.querySelectorAll('.vid').forEach((el) => el.onclick = () => select(videos[+el.dataset.i]))
 }
 
+// What each text field shows until it is edited here, built from the script file.
+const defaults = (s) => ({
+  'yt-title': s.youtube.title, 'yt-desc': s.youtube.description, 'fb-desc': s.facebook.description,
+  'ig-caption': s.instagram.caption, 'tt-caption': s.instagram.caption.replace(' (link in bio)', ''),
+})
+const FIELD_NAMES = { 'yt-title': 'YouTube title', 'yt-desc': 'YouTube description', 'fb-desc': 'Facebook description', 'ig-caption': 'Instagram caption', 'tt-caption': 'TikTok caption' }
+
+function showEdited(v) {
+  const el = $('#edited'); if (!el) return
+  const def = defaults(v.suggest), ids = Object.keys(def).filter((id) => $('#' + id).value !== def[id])
+  el.textContent = ids.length ? `Different from the script: ${ids.map((id) => FIELD_NAMES[id]).join(', ')}. Click "Reset text to script" below to use the script's current text.` : ''
+  el.style.display = ids.length ? '' : 'none'
+}
+
+// Script files may change while this page is open: pull the new text into fields not edited here.
+async function syncScripts() {
+  let fresh; try { fresh = await api('/api/videos') } catch { return }
+  if (!current) return
+  const v = fresh.find((x) => x.file === current.file); if (!v) return
+  const was = defaults(current.suggest), now = defaults(v.suggest)
+  for (const id of Object.keys(now)) { const el = $('#' + id); if (el && el.value === was[id]) el.value = now[id] }
+  current.suggest = v.suggest
+  showEdited(current); refresh()
+}
+window.addEventListener('focus', syncScripts)
+
 function select(v) {
   current = v
   document.querySelectorAll('.vid').forEach((el) => el.classList.toggle('sel', videos[+el.dataset.i] === v))
@@ -182,7 +208,7 @@ function select(v) {
   <div class="top">
     <video src="/video/${encodeURIComponent(v.file)}" controls preload="metadata"></video>
     <div class="cards">
-      ${s.script ? `<div class="help">Text below is pre-filled from <code>${esc(s.script)}</code>. Edits are kept for this video.</div>` : '<div class="note">No matching script found, so the text fields start mostly empty.</div>'}
+      ${s.script ? `<div class="help">Text below is pre-filled from <code>${esc(s.script)}</code>. Edits you make here are kept for this video.</div><div class="note" id="edited"></div>` : '<div class="note">No matching script found, so the text fields start mostly empty.</div><div class="note" id="edited"></div>'}
       <div class="card" data-p="youtube">
         <h3><input type="checkbox" id="on-youtube" ${val('on-youtube', true) ? 'checked' : ''}> YouTube Short ${posted('youtube')}</h3>
         <label>Title</label><input type="text" id="yt-title" value="${esc(val('yt-title', s.youtube.title))}" data-max="${LIMITS.ytTitle}"><div class="count"></div>
@@ -209,7 +235,7 @@ function select(v) {
   <div class="actions">
     <button class="gold" id="postBtn">Post</button>
     <button id="testBtn">Test run (posts nothing)</button>
-    <button id="resetBtn">Reset text to suggestions</button>
+    <button id="resetBtn">Reset text to script</button>
     <span class="hint" id="hint"></span>
   </div>
   <div class="schedrow">
@@ -220,12 +246,13 @@ function select(v) {
   </div>
   <div class="progress" id="progress"></div>`
   const save = () => {
-    const o = {}
+    const o = {}, def = defaults(v.suggest)
     document.querySelectorAll('#main input, #main textarea, #main select').forEach((el) => {
       if (el.id.startsWith('tt-') && el.id !== 'tt-caption') return // TikTok settings start fresh every time
+      if (def[el.id] === el.value) return // not edited: keep following the script
       if (el.id && el.id !== 'when') o[el.id] = el.type === 'checkbox' ? el.checked : el.value
     })
-    store.set('draft:' + v.file, o); refresh()
+    store.set('draft:' + v.file, o); showEdited(v); refresh()
   }
   $('#main').oninput = save; $('#main').onchange = (e) => { if (e.target.id === 'on-tiktok' && e.target.checked) loadTikTok(); if (e.target.id === 'tt-disclose') renderTikTok(); save() }
   videoSecs = null
@@ -235,7 +262,8 @@ function select(v) {
   $('#postBtn').onclick = () => go(false)
   $('#testBtn').onclick = () => go(true)
   $('#schedBtn').onclick = scheduleIt
-  $('#resetBtn').onclick = () => { localStorage.removeItem('draft:' + v.file); select(v) }
+  $('#resetBtn').onclick = async () => { await syncScripts(); localStorage.removeItem('draft:' + v.file); select(v) }
+  showEdited(v); syncScripts()
   refresh()
 }
 
