@@ -154,7 +154,7 @@ export async function postYouTube({ env, text, log, buf, test }) {
   if (!up.ok) throw new Error(v.error?.message ?? `HTTP ${up.status}`)
   const privacy = v.status?.privacyStatus
   const note = privacy !== meta.status.privacyStatus
-    ? `YouTube set it to ${privacy}. Until Google verifies the app, uploads stay private: switch it in YouTube Studio.`
+    ? `YouTube set it to ${privacy} instead of ${meta.status.privacyStatus}. Check it in YouTube Studio.`
     : `Uploaded as ${privacy}.`
   return { id: v.id, url: `https://youtube.com/shorts/${v.id}`, note }
 }

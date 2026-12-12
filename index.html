@@ -189,7 +189,6 @@ function select(v) {
         <label>Description</label><textarea id="yt-desc" data-max="${LIMITS.ytDesc}">${esc(val('yt-desc', s.youtube.description))}</textarea><div class="count"></div>
         <label>Visibility</label>
         <select id="yt-privacy">${['public', 'unlisted', 'private'].map((o) => `<option ${val('yt-privacy', 'public') === o ? 'selected' : ''}>${o}</option>`).join('')}</select>
-        <div class="note">Until Google verifies your app, YouTube forces API uploads to <b>private</b>. After posting, switch it to public in YouTube Studio.</div>
       </div>
       <div class="card" data-p="facebook">
         <h3><input type="checkbox" id="on-facebook" ${val('on-facebook', true) ? 'checked' : ''}> Facebook Page Reel ${posted('facebook')}</h3>
@@ -334,7 +333,7 @@ async function go(test) {
   const again = names.filter((p) => current.posted[p])
   if (!test) {
     $('#cTitle').textContent = `Post to ${names.map((p) => NAMES[p]).join(', ')}?`
-    $('#cBody').innerHTML = `This publishes <b>${esc(current.file)}</b> publicly${platforms.youtube ? ` (YouTube as ${esc(platforms.youtube.privacy)}, or private until Google verifies the app)` : ''}${platforms.tiktok ? `. TikTok: visible to <b>${esc(TT_PRIVACY[platforms.tiktok.privacy_level])}</b>` : ''}.`
+    $('#cBody').innerHTML = `This publishes <b>${esc(current.file)}</b> publicly${platforms.youtube ? ` (YouTube as ${esc(platforms.youtube.privacy)})` : ''}${platforms.tiktok ? `. TikTok: visible to <b>${esc(TT_PRIVACY[platforms.tiktok.privacy_level])}</b>` : ''}.`
       + (again.length ? `<div class="note">Already posted to ${again.map((p) => NAMES[p]).join(', ')}. Posting again makes a duplicate.</div>` : '')
     if (!(await ask())) return
   }
@@ -360,7 +359,7 @@ async function scheduleIt() {
   const dup = scheduled.filter((j) => j.file === current.file && j.state === 'scheduled')
   $('#cTitle').textContent = `Schedule for ${fmtWhen(at)}?`
   $('#cBody').innerHTML = `<b>${esc(current.file)}</b> will be posted publicly to ${names.map((p) => NAMES[p]).join(', ')} at about that time`
-    + `${platforms.youtube ? ' (YouTube private until Google verifies the app)' : ''}. The text is locked in now: edits after this don't change it.`
+    + `. The text is locked in now: edits after this don't change it.`
     + (dup.length ? `<div class="note">This video is already scheduled for ${dup.map((j) => fmtWhen(j.at)).join(', ')}.</div>` : '')
   $('#cYes').textContent = 'Schedule'
   const yes = await ask(); $('#cYes').textContent = 'Post'
