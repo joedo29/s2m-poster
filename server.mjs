@@ -6,11 +6,11 @@
 //
 // Runs only on this Mac (listens on 127.0.0.1). Tokens live in tools/poster/.env,
 // the YouTube login in tools/poster/youtube-token.json, the post history in posts.json.
-// The posting code is in platforms.mjs. "Schedule" queues the video on Vercel Blob and the
+// The posting code is in platforms.mjs. "Schedule" queues the video on Cloudflare R2 and the
 // cloud runner (runner.mjs on GitHub Actions, repo joedo29/s2m-poster) posts it at the set time,
 // even with this Mac off. Saving Settings copies the tokens to that repo's encrypted secrets.
 
-import { list } from '@vercel/blob'
+import { listFiles, storageReady } from './storage.mjs'
 import { POSTERS, graph, ytChannel, saveSchedule, uploadScheduledVideo, listSchedules, deleteSchedule,
   tiktokAuthUrl, tiktokExchangeCode, tiktokUser, tiktokCreatorInfo, deleteTikTokLogin } from './platforms.mjs'
 import http from 'node:http'
@@ -33,9 +33,10 @@ const GH = fs.existsSync('/opt/homebrew/bin/gh') ? '/opt/homebrew/bin/gh' : 'gh'
 const SITE = 'https://www.soldiertomillionaire.com'
 
 // ---------------------------------------------------------------- settings
-const SETTING_KEYS = ['META_ACCESS_TOKEN', 'META_PAGE_ID', 'META_IG_USER_ID', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'BLOB_READ_WRITE_TOKEN',
+const SETTING_KEYS = ['META_ACCESS_TOKEN', 'META_PAGE_ID', 'META_IG_USER_ID', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET',
+  'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY',
   'TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_TOKEN_KEY']
-const SECRET_KEYS = new Set(['META_ACCESS_TOKEN', 'GOOGLE_CLIENT_SECRET', 'BLOB_READ_WRITE_TOKEN', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_TOKEN_KEY'])
+const SECRET_KEYS = new Set(['META_ACCESS_TOKEN', 'GOOGLE_CLIENT_SECRET', 'R2_SECRET_ACCESS_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_TOKEN_KEY'])
 const TT_REDIRECT = `http://127.0.0.1:${4747}/oauth/tiktok/` // must match the app's Login Kit redirect URI exactly
 const DEFAULTS = { META_PAGE_ID: '1219363051260407', META_IG_USER_ID: '17841400522360515' }
 
@@ -143,7 +144,7 @@ function recordPosted(file, name, r) {
 // ---------------------------------------------------------------- cloud schedule
 async function schedule({ file, platforms, at, test }) {
   const env = readEnv()
-  if (!env.BLOB_READ_WRITE_TOKEN) throw new Error('Save the Vercel Blob token in Settings first.')
+  if (!storageReady(env)) throw new Error('Save the Cloudflare R2 keys in Settings first.')
   const full = path.join(VIDEO_DIR, path.basename(file))
   if (!fs.existsSync(full)) throw new Error('Video not found')
   const when = new Date(at)
@@ -154,16 +155,16 @@ async function schedule({ file, platforms, at, test }) {
     id, file, at: when.toISOString(), test: !!test, state: 'scheduled', created: new Date().toISOString(),
     platforms: Object.fromEntries(Object.entries(platforms).filter(([n]) => POSTERS[n]).map(([n, text]) => [n, { text, state: 'pending' }])),
   }
-  job.videoUrl = await uploadScheduledVideo(env, id, fs.readFileSync(full))
+  job.videoKey = await uploadScheduledVideo(env, id, fs.readFileSync(full))
   await saveSchedule(env, job)
-  const { videoUrl, ...pub } = job
+  const { videoKey, ...pub } = job
   return pub
 }
 
 // Results the cloud runner finished are copied into posts.json so the video list shows them.
 async function scheduleList() {
   const env = readEnv()
-  if (!env.BLOB_READ_WRITE_TOKEN) return []
+  if (!storageReady(env)) return []
   const q = await listSchedules(env)
   for (const job of q) {
     if (job.test) continue
@@ -172,7 +173,7 @@ async function scheduleList() {
       if (p.state === 'done' && p.result && h?.id !== p.result.id) recordPosted(job.file, name, { at: p.at ?? job.finishedAt, ...p.result })
     }
   }
-  return q.map(({ videoUrl, jsonUrl, ...j }) => j)
+  return q.map(({ videoKey, ...j }) => j)
 }
 
 async function unschedule(id) {
@@ -226,10 +227,10 @@ async function checkStatus() {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) out.youtube = { ok: false, msg: 'Google client ID and secret not saved yet' }
   else if (!readJson(YT_TOKEN_FILE, null)?.refresh_token) out.youtube = { ok: false, msg: 'Not connected yet. Click "Connect YouTube".' }
   else { try { out.youtube = { ok: true, msg: `Connected to channel "${await ytChannel(env)}"` } } catch (e) { out.youtube = { ok: false, msg: e.message } } }
-  if (!env.BLOB_READ_WRITE_TOKEN) out.blob = { ok: false, msg: 'No Blob token saved yet (needed for Instagram)' }
+  if (!storageReady(env)) out.storage = { ok: false, msg: 'R2 keys not saved yet (needed for scheduling, Instagram and TikTok)' }
   else {
-    try { const r = await list({ token: env.BLOB_READ_WRITE_TOKEN, prefix: 'instagram/', limit: 5 }); out.blob = { ok: true, msg: `Blob store reachable${r.blobs.length ? ` · ${r.blobs.length} leftover Instagram file(s) to delete` : ''}` } }
-    catch (e) { out.blob = { ok: false, msg: `Blob token rejected: ${e.message}` } }
+    try { const n = (await listFiles(env, 'instagram/')).length; out.storage = { ok: true, msg: `Storage reachable${n ? ` · ${n} leftover Instagram file(s) to delete` : ''}` } }
+    catch (e) { out.storage = { ok: false, msg: e.message } }
   }
   if (!env.TIKTOK_CLIENT_KEY || !env.TIKTOK_CLIENT_SECRET) out.tiktok = { ok: false, msg: 'TikTok client key and secret not saved yet' }
   else if (!env.TIKTOK_TOKEN_KEY) out.tiktok = { ok: false, msg: 'Not connected yet. Click "Connect TikTok".' }
@@ -273,6 +274,9 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/settings' && req.method === 'POST') {
       const incoming = await body(req), env = readEnv()
+      // The account ID box also accepts the whole endpoint address.
+      const acct = (incoming.R2_ACCOUNT_ID ?? '').match(/([0-9a-f]{32})\.r2\.cloudflarestorage\.com/i)
+      if (acct) incoming.R2_ACCOUNT_ID = acct[1]
       for (const k of SETTING_KEYS) {
         const v = (incoming[k] ?? '').trim()
         if (SECRET_KEYS.has(k) && (v === '' || v.startsWith('••••'))) continue // unchanged
@@ -304,7 +308,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/oauth/tiktok/start') {
       const env = readEnv()
       if (!env.TIKTOK_CLIENT_KEY || !env.TIKTOK_CLIENT_SECRET) return send(res, 400, 'Save the TikTok client key and secret first.', 'text/plain')
-      if (!env.BLOB_READ_WRITE_TOKEN) return send(res, 400, 'Save the Vercel Blob token first (the TikTok login is stored there, encrypted).', 'text/plain')
+      if (!storageReady(env)) return send(res, 400, 'Save the Cloudflare R2 keys first (the TikTok login is stored there, encrypted).', 'text/plain')
       if (!env.TIKTOK_TOKEN_KEY) { env.TIKTOK_TOKEN_KEY = crypto.randomBytes(32).toString('hex'); writeEnv(env); await syncSecrets(['TIKTOK_TOKEN_KEY']).catch(() => {}) }
       ttOauth = { state: crypto.randomBytes(16).toString('hex'), verifier: crypto.randomBytes(48).toString('base64url') }
       res.writeHead(302, { Location: tiktokAuthUrl(env, TT_REDIRECT, ttOauth.state, ttOauth.verifier) }); return res.end()

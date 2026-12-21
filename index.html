@@ -122,10 +122,15 @@
   <div class="help">From developers.tiktok.com → S2M Poster → App details → Credentials. While the app is unapproved, use the <b>Sandbox</b> key and secret.</div>
   <div id="st-tiktok" class="status"></div>
 
-  <h3>Instagram video hosting (Vercel Blob)</h3>
-  <label>Blob read-write token: Vercel → Storage → <b>s2m-poster</b> → <code>.env.local</code> tab → <code>BLOB_READ_WRITE_TOKEN</code></label>
-  <input type="password" id="BLOB_READ_WRITE_TOKEN" autocomplete="off" placeholder="vercel_blob_rw_…">
-  <div id="st-blob" class="status"></div>
+  <h3>Video storage (Cloudflare R2)</h3>
+  <label>Account ID, or the whole S3 endpoint address</label>
+  <input type="text" id="R2_ACCOUNT_ID" autocomplete="off" placeholder="https://….r2.cloudflarestorage.com">
+  <div class="row2">
+    <div><label>Access Key ID</label><input type="text" id="R2_ACCESS_KEY_ID" autocomplete="off"></div>
+    <div><label>Secret Access Key</label><input type="password" id="R2_SECRET_ACCESS_KEY" autocomplete="off"></div>
+  </div>
+  <div class="help">Used for scheduling, Instagram and the TikTok login. In Cloudflare: R2 → Manage API Tokens → a token with <b>Object Read &amp; Write</b> on the <b>s2m-poster</b> bucket.</div>
+  <div id="st-storage" class="status"></div>
 
   <h3>Cloud scheduler (GitHub Actions)</h3>
   <div class="help">Scheduled posts go out from GitHub, so this Mac can be off. Saving tokens here also updates the copies GitHub uses.</div>
@@ -404,7 +409,11 @@ async function scheduleIt() {
 
 let scheduled = []
 async function loadSchedule() {
-  try { scheduled = await api('/api/schedule') } catch { return }
+  try { scheduled = await api('/api/schedule') } catch (e) {
+    $('#schedWrap').hidden = false
+    $('#schedList').innerHTML = `<div class="m state-error">Can't read the queue: ${esc(e.message)}</div>`
+    return
+  }
   const recent = scheduled.filter((j) => j.state === 'scheduled' || j.state === 'running' || Date.now() - Date.parse(j.finishedAt ?? j.updated) < 7 * 864e5)
   $('#schedWrap').hidden = !recent.length
   const label = { scheduled: 'Scheduled', running: 'Posting now…', done: 'Posted', partial: 'Partly failed', failed: 'Failed' }
@@ -447,13 +456,13 @@ async function poll(id, test) {
 }
 
 // ---- settings
-const KEYS = ['META_ACCESS_TOKEN', 'META_PAGE_ID', 'META_IG_USER_ID', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'BLOB_READ_WRITE_TOKEN', 'TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET']
+const KEYS = ['META_ACCESS_TOKEN', 'META_PAGE_ID', 'META_IG_USER_ID', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET']
 async function openSettings() {
   const s = await api('/api/settings'); KEYS.forEach((k) => $('#' + k).value = s[k] ?? '')
   $('#settings').showModal(); checkStatus()
 }
 async function checkStatus() {
-  for (const k of ['meta', 'youtube', 'tiktok', 'blob', 'cloud']) { $('#st-' + k).className = 'status'; $('#st-' + k).textContent = 'Checking…' }
+  for (const k of ['meta', 'youtube', 'tiktok', 'storage', 'cloud']) { $('#st-' + k).className = 'status'; $('#st-' + k).textContent = 'Checking…' }
   const st = await api('/api/status')
   for (const [k, v] of Object.entries(st)) {
     const el = $('#st-' + k); if (!el) continue

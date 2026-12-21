@@ -2,10 +2,10 @@
 // schedule queue. Shared by server.mjs (on the Mac) and runner.mjs (GitHub Actions).
 //
 // Every function takes the settings as `env`: META_ACCESS_TOKEN, META_PAGE_ID, META_IG_USER_ID,
-// GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, YT_REFRESH_TOKEN, BLOB_READ_WRITE_TOKEN,
-// TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, TIKTOK_TOKEN_KEY.
+// GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, YT_REFRESH_TOKEN, TIKTOK_CLIENT_KEY,
+// TIKTOK_CLIENT_SECRET, TIKTOK_TOKEN_KEY, and the R2_* storage keys (see storage.mjs).
 
-import { put, del, list } from '@vercel/blob'
+import { putFile, getFile, deleteFile, listFiles, temporaryLink, storageReady } from './storage.mjs'
 import crypto from 'node:crypto'
 
 export const GRAPH = 'https://graph.facebook.com/v23.0'
@@ -40,7 +40,7 @@ async function rupload(url, token, buf) {
   return json
 }
 
-// ctx = { env, text, log, buf, test, videoUrl? }
+// ctx = { env, text, log, buf, test, videoKey? }
 export async function postFacebook({ env, text, log, buf, test }) {
   if (!env.META_ACCESS_TOKEN) throw new Error('No Meta token saved. Add it in Settings.')
   const pt = await pageToken(env)
@@ -69,20 +69,19 @@ export async function postFacebook({ env, text, log, buf, test }) {
   return { id: start.video_id, url: `https://www.facebook.com/reel/${start.video_id}` }
 }
 
-// Instagram rejects direct uploads longer than ~30 s, but accepts a public video_url. Scheduled
-// posts already have one (the queued copy on Vercel Blob); "Post now" hosts a temporary copy.
-export async function postInstagram({ env, text, log, buf, test, videoUrl }) {
+// Instagram rejects direct uploads longer than ~30 s, but accepts a video_url it can
+// download. It gets a one-hour signed link to the queued copy in R2; "Post now" stores a temporary copy.
+export async function postInstagram({ env, text, log, buf, test, videoKey }) {
   if (!env.META_ACCESS_TOKEN) throw new Error('No Meta token saved. Add it in Settings.')
-  if (!env.BLOB_READ_WRITE_TOKEN) throw new Error('No Vercel Blob token saved. Add it in Settings (Instagram needs it to fetch videos longer than ~30 s).')
+  if (!storageReady(env)) throw new Error('Cloudflare R2 is not set up. Add the R2 keys in Settings (Instagram fetches the video from there).')
   const ut = env.META_ACCESS_TOKEN
   let temp = null
-  if (!videoUrl) {
-    log(`Hosting ${(buf.length / 1e6).toFixed(1)} MB on Vercel Blob for Instagram to fetch`)
-    temp = await put(`instagram/${crypto.randomUUID()}.mp4`, buf, {
-      access: 'public', contentType: 'video/mp4', token: env.BLOB_READ_WRITE_TOKEN, multipart: buf.length > 8e6,
-    })
-    videoUrl = temp.url
+  if (!videoKey) {
+    log(`Storing ${(buf.length / 1e6).toFixed(1)} MB in Cloudflare R2 for Instagram to fetch`)
+    temp = videoKey = `instagram/${crypto.randomUUID()}.mp4`
+    await putFile(env, temp, buf, 'video/mp4')
   }
+  const videoUrl = await temporaryLink(env, videoKey)
   try {
     log('Creating Reel container')
     const c = await graph('POST', `${env.META_IG_USER_ID}/media`, {
@@ -102,8 +101,8 @@ export async function postInstagram({ env, text, log, buf, test, videoUrl }) {
     const link = await graph('GET', pub.id, { fields: 'permalink', access_token: ut }).catch(() => ({}))
     return { id: pub.id, url: link.permalink ?? null }
   } finally {
-    if (temp) await del(temp.url, { token: env.BLOB_READ_WRITE_TOKEN }).then(() => log('Temporary hosted copy deleted'))
-      .catch((e) => log(`Could not delete the hosted copy (${e.message}); remove it in Vercel → Storage → s2m-poster`))
+    if (temp) await deleteFile(env, temp).then(() => log('Temporary hosted copy deleted'))
+      .catch((e) => log(`Could not delete the hosted copy (${e.message}); remove ${temp} in Cloudflare → R2 → s2m-poster`))
   }
 }
 
@@ -162,7 +161,7 @@ export async function postYouTube({ env, text, log, buf, test }) {
 // ---------------------------------------------------------------- TikTok
 // Login: Login Kit for Desktop (PKCE, 127.0.0.1 redirect). TikTok replaces the refresh token on
 // every refresh, and both this Mac and the cloud runner need the current one, so the login is
-// kept AES-256-GCM encrypted in the Blob store (tokens/tiktok.enc). The key (TIKTOK_TOKEN_KEY)
+// kept AES-256-GCM encrypted in R2 (tokens/tiktok.enc). The key (TIKTOK_TOKEN_KEY)
 // lives only in tools/poster/.env and the repo's encrypted secrets.
 const TT_API = 'https://open.tiktokapis.com/v2'
 const TT_TOKEN_PATH = 'tokens/tiktok.enc'
@@ -174,21 +173,18 @@ function ttKey(env) {
 export async function saveTikTokLogin(env, login) {
   const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', ttKey(env), iv)
   const body = Buffer.concat([iv, c.update(JSON.stringify(login), 'utf8'), c.final(), c.getAuthTag()])
-  await put(TT_TOKEN_PATH, body, { ...blobOpts(env, 'application/octet-stream') })
+  await putFile(env, TT_TOKEN_PATH, body, 'application/octet-stream')
 }
 export async function loadTikTokLogin(env) {
   const key = ttKey(env)
-  const r = await list({ token: env.BLOB_READ_WRITE_TOKEN, prefix: TT_TOKEN_PATH, limit: 1 })
-  if (!r.blobs.length) throw new Error('TikTok is not connected. Use "Connect TikTok" in Settings.')
-  const res = await fetch(r.blobs[0].url + '?v=' + Date.now(), { cache: 'no-store' })
-  const buf = Buffer.from(await res.arrayBuffer())
+  const buf = await getFile(env, TT_TOKEN_PATH)
+  if (!buf) throw new Error('TikTok is not connected. Use "Connect TikTok" in Settings.')
   const d = crypto.createDecipheriv('aes-256-gcm', key, buf.subarray(0, 12))
   d.setAuthTag(buf.subarray(buf.length - 16))
   return JSON.parse(Buffer.concat([d.update(buf.subarray(12, buf.length - 16)), d.final()]).toString('utf8'))
 }
 export async function deleteTikTokLogin(env) {
-  const r = await list({ token: env.BLOB_READ_WRITE_TOKEN, prefix: TT_TOKEN_PATH, limit: 1 })
-  if (r.blobs.length) await del(r.blobs[0].url, { token: env.BLOB_READ_WRITE_TOKEN })
+  await deleteFile(env, TT_TOKEN_PATH)
 }
 
 async function ttToken(env, form) {
@@ -309,39 +305,29 @@ export async function postTikTok({ env, text, log, buf, test }) {
 export const POSTERS = { facebook: postFacebook, instagram: postInstagram, youtube: postYouTube, tiktok: postTikTok }
 
 // ---------------------------------------------------------------- cloud schedule queue
-// Each scheduled post is two files in the Blob store: schedule/<id>.mp4 (the video, deleted after
-// posting) and schedule/<id>.json (captions, time, state, results). The id is a random UUID, so the
-// public URLs can't be guessed; listing the store needs the token.
-const blobOpts = (env, contentType) => ({
-  access: 'public', token: env.BLOB_READ_WRITE_TOKEN, contentType, addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 60,
-})
+// Each scheduled post is two files in the private R2 bucket: schedule/<id>.mp4 (the video, deleted
+// after posting) and schedule/<id>.json (captions, time, state, results).
+const jobKey = (id) => `schedule/${id}.json`
 
 export async function saveSchedule(env, job) {
   job.updated = new Date().toISOString()
-  const r = await put(`schedule/${job.id}.json`, JSON.stringify(job, null, 2), blobOpts(env, 'application/json'))
-  return r.url
+  await putFile(env, jobKey(job.id), JSON.stringify(job, null, 2), 'application/json')
 }
 
 export async function uploadScheduledVideo(env, id, buf) {
-  const r = await put(`schedule/${id}.mp4`, buf, { ...blobOpts(env, 'video/mp4'), multipart: buf.length > 8e6 })
-  return r.url
+  const key = `schedule/${id}.mp4`
+  await putFile(env, key, buf, 'video/mp4')
+  return key
 }
 
+// Throws if the queue or any entry can't be read, so a storage problem never looks like an empty queue.
 export async function listSchedules(env) {
-  const out = []
-  let cursor
-  do {
-    const r = await list({ token: env.BLOB_READ_WRITE_TOKEN, prefix: 'schedule/', cursor, limit: 1000 })
-    for (const b of r.blobs.filter((b) => b.pathname.endsWith('.json'))) {
-      // Skip the CDN cache so a just-updated state is seen.
-      const res = await fetch(`${b.url}?v=${Date.now()}`, { cache: 'no-store' })
-      if (res.ok) out.push({ ...(await res.json()), jsonUrl: b.url })
-    }
-    cursor = r.hasMore ? r.cursor : undefined
-  } while (cursor)
-  return out.sort((a, b) => a.at.localeCompare(b.at))
+  const keys = (await listFiles(env, 'schedule/')).filter((k) => k.endsWith('.json'))
+  const files = await Promise.all(keys.map((k) => getFile(env, k)))
+  return files.filter(Boolean).map((b) => JSON.parse(b.toString('utf8'))).sort((a, b) => a.at.localeCompare(b.at))
 }
 
 export async function deleteSchedule(env, job) {
-  await del([job.videoUrl, job.jsonUrl].filter(Boolean), { token: env.BLOB_READ_WRITE_TOKEN })
+  if (job.videoKey) await deleteFile(env, job.videoKey)
+  await deleteFile(env, jobKey(job.id))
 }
