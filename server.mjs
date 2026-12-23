@@ -141,6 +141,33 @@ function recordPosted(file, name, r) {
   writeJson(HISTORY_FILE, h)
 }
 
+// ---------------------------------------------------------------- TikTok hand-off
+// TikTok doesn't approve apps that only post to their owner's accounts, so public TikToks are
+// finished by hand: copy the caption, open TikTok's upload page, and show the file in Finder.
+const TT_UPLOAD = 'https://www.tiktok.com/tiktokstudio/upload'
+const run = (cmd, args, input) => new Promise((ok, bad) => {
+  // The UTF-8 locale keeps accents and emoji intact in pbcopy.
+  const p = execFile(cmd, args, { timeout: 10_000, env: { ...process.env, LC_ALL: 'en_US.UTF-8' } }, (e) => e ? bad(e) : ok())
+  p.stdin.end(input ?? '')
+})
+function videoPath(file) {
+  const full = path.join(VIDEO_DIR, path.basename(String(file ?? '')))
+  if (!/\.(mp4|mov)$/i.test(full) || !fs.existsSync(full)) throw new Error('Video not found')
+  return full
+}
+async function tiktokHandoff({ file, caption }) {
+  const full = videoPath(file)
+  await run('pbcopy', [], String(caption ?? ''))
+  await run('open', [TT_UPLOAD])
+  await run('open', ['-R', full]) // last, so Finder sits on top, ready to drag from
+}
+function markTikTok({ file, posted }) {
+  const name = path.basename(videoPath(file))
+  if (posted) return recordPosted(name, 'tiktok', { at: new Date().toISOString(), note: 'Posted by hand' })
+  const h = readJson(HISTORY_FILE, {})
+  if (h[name]?.tiktok?.note === 'Posted by hand') { delete h[name].tiktok; writeJson(HISTORY_FILE, h) }
+}
+
 // ---------------------------------------------------------------- cloud schedule
 async function schedule({ file, platforms, at, test }) {
   const env = readEnv()
@@ -304,6 +331,8 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/tiktok/creator') {
       try { return send(res, 200, await tiktokCreatorInfo(readEnv())) } catch (e) { return send(res, 400, { error: e.message }) }
     }
+    if (url.pathname === '/api/tiktok/handoff' && req.method === 'POST') { await tiktokHandoff(await body(req)); return send(res, 200, { ok: true }) }
+    if (url.pathname === '/api/tiktok/posted' && req.method === 'POST') { markTikTok(await body(req)); return send(res, 200, { ok: true }) }
     if (url.pathname === '/api/tiktok/disconnect' && req.method === 'POST') { await deleteTikTokLogin(readEnv()); return send(res, 200, { ok: true }) }
     if (url.pathname === '/oauth/tiktok/start') {
       const env = readEnv()

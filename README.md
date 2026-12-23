@@ -1,7 +1,8 @@
 # S2M Poster
 
 Local tool to post a video to a Facebook Page Reel, an Instagram Reel and a YouTube Short in one
-click, or to schedule it.
+click, or to schedule it. TikTok is a hand-off: the app copies the caption, opens TikTok's upload
+page and shows the file in Finder, because TikTok doesn't approve tools for the owner's accounts only.
 
 - `server.mjs` + `index.html`: the app, run on the Mac at http://127.0.0.1:4747.
 - `platforms.mjs`: posting code shared by the app and the cloud runner.

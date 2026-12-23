@@ -65,6 +65,10 @@
   .tt-row label.off { color: var(--muted) }
   .tt-opt { align-items: flex-start }
   .tt-opt small { display: block; color: var(--muted) }
+  .tt-steps { margin: 10px 0 0; padding-left: 20px; font-size: 14px }
+  .tt-steps li { margin: 3px 0 }
+  .tt-hand { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px }
+  .tt-auto { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line) }
   .tt-consent { font-size: 13px; color: var(--muted); margin-top: 12px }
   .status img { width: 22px; height: 22px; border-radius: 50%; vertical-align: middle; margin-right: 6px }
   .sched { padding: 8px 16px; font-size: 13px; border-left: 3px solid transparent }
@@ -230,10 +234,18 @@ function select(v) {
         <label>Caption (links aren't clickable on Instagram)</label><textarea id="ig-caption" data-max="${LIMITS.igCaption}">${esc(val('ig-caption', s.instagram.caption))}</textarea><div class="count"></div>
       </div>
       <div class="card" data-p="tiktok">
-        <h3><input type="checkbox" id="on-tiktok" ${val('on-tiktok', false) ? 'checked' : ''}> TikTok ${posted('tiktok')}</h3>
-        <div id="tt-account" class="tt-acct"></div>
+        <h3>TikTok <span id="tt-posted">${posted('tiktok')}</span></h3>
         <label>Caption</label><textarea id="tt-caption" data-max="2200">${esc(val('tt-caption', s.instagram.caption.replace(' (link in bio)', '')))}</textarea><div class="count"></div>
-        <div id="tt-box"></div>
+        <div class="tt-hand">
+          <button class="primary" id="ttHand">Hand off to TikTok</button>
+          <button id="ttMark"></button>
+        </div>
+        <div id="tt-hand-msg"><div class="help" style="margin-top:8px">Copies the caption, opens TikTok's upload page and shows the video in Finder. You finish the post or schedule it there.</div></div>
+        <div class="tt-auto">
+          <label class="tt-opt"><input type="checkbox" id="on-tiktok" ${val('on-tiktok', false) ? 'checked' : ''}> <span>Send automatically, visible only to me<small>TikTok hasn't approved this app for public posts, and your account must be set to private.</small></span></label>
+          <div id="tt-account" class="tt-acct"></div>
+          <div id="tt-box"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -267,12 +279,42 @@ function select(v) {
   $('#postBtn').onclick = () => go(false)
   $('#testBtn').onclick = () => go(true)
   $('#schedBtn').onclick = scheduleIt
+  $('#ttHand').onclick = handOff
+  $('#ttMark').onclick = markTikTok
+  showTikTokPosted()
   $('#resetBtn').onclick = async () => { await syncScripts(); localStorage.removeItem('draft:' + v.file); select(v) }
   showEdited(v); syncScripts()
   refresh()
 }
 
 function chosen() { return ['youtube', 'facebook', 'instagram', 'tiktok'].filter((p) => $('#on-' + p)?.checked) }
+
+// TikTok hand-off: this Mac copies the caption and opens everything; the post is finished on TikTok.
+const postJson = (p, o) => api(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) })
+async function handOff() {
+  const msg = $('#tt-hand-msg'), btn = $('#ttHand')
+  btn.disabled = true
+  try {
+    await postJson('/api/tiktok/handoff', { file: current.file, caption: $('#tt-caption').value })
+    msg.innerHTML = `<ol class="tt-steps"><li>Drag the highlighted video from Finder onto TikTok's upload page.</li>
+      <li>Clear the caption box, then press ⌘V to paste your caption.</li>
+      <li>Post it or schedule it there, then come back and click <b>Mark as posted</b>.</li></ol>`
+  } catch (e) { msg.innerHTML = `<div class="status bad">${esc(e.message)}</div>` }
+  btn.disabled = false; refresh()
+}
+function showTikTokPosted() {
+  const p = current.posted.tiktok, byHand = p?.note === 'Posted by hand'
+  $('#tt-posted').innerHTML = p ? `<span class="sub">posted ${new Date(p.at).toLocaleDateString()}${p.url ? ` · <a href="${esc(p.url)}" target="_blank">open</a>` : ''}</span>` : ''
+  $('#ttMark').textContent = byHand ? 'Undo "posted"' : 'Mark as posted'
+}
+async function markTikTok() {
+  const file = current.file, posted = current.posted.tiktok?.note !== 'Posted by hand'
+  try { await postJson('/api/tiktok/posted', { file, posted }) } catch (e) { return alert(e.message) }
+  await loadVideos()
+  if (current.file !== file) return
+  current = videos.find((v) => v.file === file) ?? current
+  showTikTokPosted()
+}
 
 // TikTok's rules: load the creator's info every time the posting panel is shown, offer only the
 // privacy options TikTok returns (none preselected), keep comment/duet/stitch off until chosen.
@@ -328,7 +370,8 @@ function refresh() {
   })
   const tags = ($('#ig-caption')?.value.match(/#\w+/g) ?? []).length
   if (tags > 30) over = true
-  document.querySelectorAll('.card').forEach((c) => c.classList.toggle('off', !$('#on-' + c.dataset.p).checked))
+  document.querySelectorAll('.card').forEach((c) => c.classList.toggle('off', c.dataset.p !== 'tiktok' && !$('#on-' + c.dataset.p).checked))
+  if ($('#ttHand')) $('#ttHand').disabled = $('#tt-caption').value.length > 2200
   const c = $('#tt-consent')
   if (c) {
     const b = $('#tt-branded')?.checked && $('#tt-disclose')?.checked
