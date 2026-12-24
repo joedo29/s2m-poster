@@ -6,155 +6,219 @@
 <title>S2M Poster</title>
 <style>
   :root {
-    --bg: #F9F5EE; --panel: #FFFFFF; --ink: #1A1F14; --muted: #6B7565; --line: #DDD6C6;
-    --army: #2D4A1E; --gold: #C9A84C; --gold-dim: rgba(201,168,76,.15);
-    --ok: #2E7D32; --err: #B3261E; --warn: #9A6B00;
+    --page: #FFFFFF; --cream: #F9F5EE; --cream-2: #F1EADC; --ink: #1A1F14; --muted: #646D5E; --line: rgba(26,31,20,.10);
+    --army: #2D4A1E; --gold: #C9A84C; --gold-hi: #E8C86A; --terra: #B4462F; --ok: #2E7D46; --err: #B4462F; --warn: #8A5A06;
+    --shadow: 0 24px 48px -24px rgba(26,31,20,.35);
   }
   * { box-sizing: border-box }
-  body { margin: 0; font: 15px/1.45 -apple-system, "Helvetica Neue", Helvetica, sans-serif; background: var(--bg); color: var(--ink) }
-  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; background: var(--ink); color: #fff }
-  header h1 { margin: 0; font: 700 18px/1 Georgia, serif; letter-spacing: .02em }
-  header h1 span { color: var(--gold) }
-  header .grow { flex: 1 }
-  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: #fff; padding: 8px 14px }
-  button.primary { background: var(--army); color: #fff; border-color: var(--army); font-weight: 600 }
-  button.gold { background: var(--gold); border-color: var(--gold); color: var(--ink); font-weight: 600 }
-  button:disabled { opacity: .5; cursor: default }
-  header button { background: transparent; color: #fff; border-color: #444 }
-  .layout { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 52px) }
-  aside { border-right: 1px solid var(--line); background: #fff; overflow-y: auto; max-height: calc(100vh - 52px) }
-  aside h2 { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 16px 16px 8px }
-  .vid { padding: 10px 16px; border-left: 3px solid transparent; cursor: pointer }
-  .vid:hover { background: var(--bg) }
-  .vid.sel { background: var(--gold-dim); border-left-color: var(--gold) }
-  .vid .t { font-weight: 600; font-size: 14px }
-  .vid .m { font-size: 12px; color: var(--muted); margin-top: 2px }
-  .badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 99px; background: #E6F0E3; color: var(--army); margin-right: 4px }
-  main { padding: 24px; overflow-y: auto; max-height: calc(100vh - 52px) }
-  .top { display: grid; grid-template-columns: 220px 1fr; gap: 24px; align-items: start }
-  video { width: 220px; aspect-ratio: 9/16; background: #000; border-radius: 12px }
-  .cards { display: grid; gap: 16px }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px }
-  .card.off { opacity: .55 }
-  .card h3 { margin: 0 0 10px; font-size: 16px; display: flex; align-items: center; gap: 10px }
-  .card h3 .sub { font-weight: 400; font-size: 13px; color: var(--muted) }
-  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 0 4px }
-  input[type=text], input[type=password], textarea, select { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff }
-  textarea { min-height: 120px; resize: vertical }
-  .count { font-size: 11px; color: var(--muted); text-align: right }
-  .count.over { color: var(--err); font-weight: 600 }
-  .note { font-size: 13px; color: var(--warn); background: #FFF6DD; border-radius: 8px; padding: 8px 10px; margin-top: 8px }
-  .actions { display: flex; gap: 10px; align-items: center; margin: 20px 0 }
-  .actions .hint { color: var(--muted); font-size: 13px }
-  .progress .row { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line) }
-  .state-running { color: var(--warn) } .state-done { color: var(--ok) } .state-error { color: var(--err) }
-  .log { font: 12px/1.5 ui-monospace, Menlo, monospace; color: var(--muted) }
-  .empty { color: var(--muted); padding: 40px; text-align: center }
-  dialog { border: none; border-radius: 14px; padding: 0; width: min(640px, 92vw); box-shadow: 0 20px 60px rgba(0,0,0,.3) }
-  dialog .in { padding: 22px }
-  dialog h2 { margin: 0 0 6px; font: 700 20px Georgia, serif }
-  .status { font-size: 13px; padding: 8px 10px; border-radius: 8px; margin-top: 8px }
-  .status.ok { background: #E6F0E3; color: var(--ok) } .status.bad { background: #FBE9E7; color: var(--err) }
+  [hidden] { display: none !important }
+  body { margin: 0; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, sans-serif; background: var(--page); color: var(--ink); -webkit-font-smoothing: antialiased }
+  h1, h2, h3, p { margin: 0 }
+  a { color: var(--army); font-weight: 600; text-underline-offset: 2px }
+  code { font: 12.5px ui-monospace, Menlo, monospace; background: rgba(26,31,20,.06); padding: 1px 5px; border-radius: 5px }
+  svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px }
+
+  button { font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; border: 0; border-radius: 99px; background: var(--cream-2); padding: 10px 18px; white-space: nowrap; transition: background .15s, transform .15s }
+  button:hover { background: #E8DFCC } button:active { transform: scale(.98) }
+  button.primary { background: var(--army); color: #fff } button.primary:hover { background: #3D6429 }
+  button.gold { background: var(--gold); color: var(--ink) } button.gold:hover { background: var(--gold-hi) }
+  button.danger { background: var(--terra); color: #fff } button.danger:hover { background: #9A3A26 }
+  button:disabled { opacity: .45; cursor: default; transform: none }
+
+  /* Sidebar */
+  .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); height: 100vh }
+  aside { margin: 16px 0 16px 16px; background: var(--cream); border-radius: 26px; display: flex; flex-direction: column; min-height: 0; overflow: hidden }
+  .brand { display: flex; align-items: center; gap: 11px; padding: 20px 20px 12px; font-size: 18px; font-weight: 700; letter-spacing: -.02em }
+  .brand i { width: 36px; height: 36px; border-radius: 11px; background: var(--ink); color: var(--gold); display: grid; place-items: center }
+  .brand svg { width: 19px; height: 19px }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 12px }
+  aside h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 10px 8px; display: flex; justify-content: space-between }
+  .side-foot { padding: 10px; border-top: 1px solid var(--line) }
+  .side-foot button { width: 100%; display: flex; align-items: center; gap: 11px; background: none; padding: 9px 10px; border-radius: 14px }
+  .side-foot button:hover { background: #fff }
+  .side-foot i { width: 32px; height: 32px; border-radius: 10px; background: rgba(201,168,76,.22); color: #7A5F1B; display: grid; place-items: center }
+  .side-foot svg { width: 18px; height: 18px }
+  .vid { width: 100%; display: flex; gap: 12px; align-items: center; text-align: left; white-space: normal; background: none; border-radius: 16px; padding: 8px 10px; font-weight: 400 }
+  .vid:hover { background: rgba(255,255,255,.65) }
+  .vid.sel { background: #fff; box-shadow: 0 6px 18px -10px rgba(26,31,20,.35) }
+  .thumb { flex: none; width: 38px; height: 62px; border-radius: 9px; background: var(--ink) center/cover; color: var(--gold); display: grid; place-items: center }
+  .thumb svg { width: 16px; height: 16px } .thumb.has svg { display: none }
+  .vid .tx { min-width: 0; flex: 1 }
+  .vid .t, .sched .t { font-weight: 600; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere }
+  .vid .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+  .vid .m, .sched .m { font-size: 12px; color: var(--muted); margin-top: 2px }
+  .dots { display: flex; gap: 4px; margin-top: 5px }
+  .dots span, .dots a { width: 20px; height: 20px; border-radius: 6px; color: #fff; display: grid; place-items: center }
+  .dots svg { width: 12px; height: 12px; stroke-width: 2.2 }
+  .sched { position: relative; background: #fff; border-radius: 16px; padding: 12px 36px 12px 14px; margin: 0 0 8px; font-size: 13px }
+  .sched .st { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; margin-bottom: 3px; color: #7A5F1B }
+  .sched .st::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--gold) }
+  .sched.s-done .st { color: var(--ok) } .sched.s-done .st::before { background: var(--ok) }
+  .sched.s-partial .st, .sched.s-failed .st { color: var(--err) } .sched.s-partial .st::before, .sched.s-failed .st::before { background: var(--err) }
+  .dots .bad { background: var(--err) } .sched .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .sched .line { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 4px -24px 0 0; font-size: 12.5px; color: var(--muted) } .sched .dots { margin: 0 }
+  .sched .x { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; padding: 0; background: none; color: var(--muted); display: grid; place-items: center }
+  .sched .x:hover { background: var(--cream-2) } .sched .x svg { width: 13px; height: 13px; stroke-width: 2.4 }
+
+  /* Main column */
+  main { overflow-y: auto; padding: 16px 16px 0; display: flex; flex-direction: column }
+  .wrap { width: 100%; max-width: 1180px; margin: 0 auto; flex: 1; display: flex; flex-direction: column; gap: 16px }
+  .hero { background: var(--ink); color: #fff; border-radius: 28px; padding: 24px; display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: 28px; align-items: center }
+  .hero video { width: 176px; aspect-ratio: 9/16; background: #000; border-radius: 18px; display: block }
+  .hero .eyebrow { color: var(--gold); font-size: 14px; font-weight: 600 }
+  .hero h1 { font-size: clamp(24px, 2.7vw, 38px); line-height: 1.1; letter-spacing: -.03em; font-weight: 700; margin: 6px 0 18px; overflow-wrap: anywhere; text-wrap: balance }
+  .stat { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px }
+  .stat div { background: rgba(255,255,255,.08); border-radius: 16px; padding: 11px 13px; font-size: 13px; color: rgba(255,255,255,.72) }
+  .stat b { display: flex; align-items: center; gap: 7px; color: #fff; font-size: 14px; margin-bottom: 2px }
+  .stat b svg { width: 16px; height: 16px } .stat a { color: var(--gold-hi) }
+  .stat .yes { color: #A9D6A0 } .stat .soon { color: var(--gold-hi) }
+  .src { display: flex; gap: 14px; align-items: center; justify-content: space-between; margin-top: 16px; font-size: 13px; color: rgba(255,255,255,.72) }
+  .src code { background: rgba(255,255,255,.12) } .src button { background: rgba(255,255,255,.12); color: #fff; padding: 8px 14px; font-size: 13px } .src button:hover { background: rgba(255,255,255,.2) }
+  .src #edited { color: var(--gold-hi); margin-top: 3px }
+
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px }
+  .card { display: flex; flex-direction: column } .card-b { flex: 1; display: flex; flex-direction: column } .card-b > textarea { flex-grow: 1; max-height: 440px }
+  .card, .set { background: var(--cream); border-radius: 26px; padding: 20px }
+  .card-h { display: flex; align-items: center; gap: 13px }
+  .card-h h3 { font-size: 19px; letter-spacing: -.02em; line-height: 1.2 } .card-h p { font-size: 13px; color: var(--muted) }
+  .card-h > div { flex: 1; min-width: 0 }
+  .ic { flex: none; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; color: #fff } .ic svg { width: 22px; height: 22px }
+  .c-youtube { background: var(--terra) } .c-facebook { background: var(--army) } .c-instagram { background: #9A7B2C } .c-tiktok { background: var(--ink) } .c-storage, .c-cloud { background: #6B7565 }
+  .card-b { margin-top: 14px } .card.off .card-b { display: none } .card.off .ic { background: #B9B8A9 }
+  .sw { position: relative; flex: none; width: 50px; height: 30px; margin: 0 }
+  .sw input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1 }
+  .sw i { position: absolute; inset: 0; border-radius: 99px; background: #CFC8B6; transition: background .2s }
+  .sw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.2); transition: transform .2s }
+  .sw input:checked + i { background: var(--ok) } .sw input:checked + i::after { transform: translateX(20px) }
+  .sw input:focus-visible + i { outline: 3px solid var(--gold); outline-offset: 2px }
+
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 12px 0 5px }
+  input[type=text], input[type=password], input[type=datetime-local], textarea, select { width: 100%; font: inherit; color: var(--ink); padding: 11px 13px; border: 1px solid transparent; border-radius: 14px; background: #fff }
+  input:not([type=checkbox]):focus, textarea:focus, select:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,168,76,.25) }
+  select { appearance: none; padding-right: 38px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23646D5E' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 13px center/16px }
+  #yt-privacy { text-transform: capitalize }
+  textarea { min-height: 170px; resize: vertical; display: block }
+  input[type=checkbox] { accent-color: var(--army) }
+  .count { font-size: 12px; color: var(--muted); text-align: right; margin-top: 4px; font-variant-numeric: tabular-nums } .count.over { color: var(--err); font-weight: 700 }
   .help { font-size: 13px; color: var(--muted) }
-  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
-  a { color: var(--army) }
-  .tt-acct { display: flex; align-items: center; gap: 10px; font-size: 14px; margin-bottom: 4px }
-  .tt-acct img { width: 32px; height: 32px; border-radius: 50%; background: var(--line) }
-  .tt-row { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px }
-  .tt-row label, .tt-opt { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 400; color: var(--ink); margin: 4px 0 }
-  .tt-row label.off { color: var(--muted) }
-  .tt-opt { align-items: flex-start }
-  .tt-opt small { display: block; color: var(--muted) }
-  .tt-steps { margin: 10px 0 0; padding-left: 20px; font-size: 14px }
-  .tt-steps li { margin: 3px 0 }
-  .tt-hand { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px }
-  .tt-auto { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line) }
-  .tt-consent { font-size: 13px; color: var(--muted); margin-top: 12px }
+  .note { font-size: 14px; color: #6B4A05; background: rgba(201,168,76,.2); border-radius: 14px; padding: 11px 13px; margin-top: 12px }
+  .status { font-size: 14px; padding: 11px 13px; border-radius: 14px; margin-top: 12px; background: rgba(26,31,20,.05); overflow-wrap: anywhere }
+  .status.ok { background: rgba(46,125,70,.12); color: #1F6234 } .status.bad { background: rgba(180,70,47,.12); color: #93351F }
   .status img { width: 22px; height: 22px; border-radius: 50%; vertical-align: middle; margin-right: 6px }
-  .sched { padding: 8px 16px; font-size: 13px; border-left: 3px solid transparent }
-  .sched .t { font-weight: 600 }
-  .sched .m { color: var(--muted); font-size: 12px }
-  .sched .x { float: right; border: none; background: none; color: var(--muted); padding: 0 4px; font-size: 16px; line-height: 1 }
-  .sched.s-scheduled { border-left-color: var(--gold) } .sched.s-running { border-left-color: var(--warn) }
-  .sched.s-done { border-left-color: var(--ok) } .sched.s-partial, .sched.s-failed { border-left-color: var(--err) }
-  .schedrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px }
-  .schedrow input[type=datetime-local] { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px }
-  .schedrow .hint { color: var(--muted); font-size: 13px }
+
+  .tt-hand { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px } .tt-hand .primary { background: var(--ink) }
+  #tt-hand-msg { margin-top: 10px }
+  .tt-steps { margin: 0; padding: 14px 14px 14px 34px; background: #fff; border-radius: 16px; font-size: 14px } .tt-steps li { margin: 4px 0 }
+  .tt-auto { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line) }
+  .tt-acct { display: flex; align-items: center; gap: 10px; font-size: 14px; margin-bottom: 4px } .tt-acct img { width: 32px; height: 32px; border-radius: 50%; background: var(--line) }
+  .tt-row { display: flex; gap: 18px; flex-wrap: wrap }
+  .tt-row label, .tt-opt { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 400; color: var(--ink); margin: 5px 0 }
+  .tt-row label.off { color: var(--muted) } .tt-opt { align-items: flex-start } .tt-opt input { margin-top: 3px } .tt-opt small { display: block; color: var(--muted); font-size: 13px }
+  .tt-consent { font-size: 13px; color: var(--muted); margin-top: 12px }
+
+  .progress:empty { display: none }
+  .progress { background: var(--cream); border-radius: 26px; padding: 20px } .progress > .status { margin: 0 }
+  .progress h3 { font-size: 19px; letter-spacing: -.02em; margin-bottom: 10px }
+  .progress .row { display: grid; grid-template-columns: 42px 130px minmax(0, 1fr); gap: 13px; padding: 13px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere }
+  .state-running { color: var(--warn) } .state-done { color: var(--ok) } .state-error { color: var(--err) }
+  .log { font: 12px/1.55 ui-monospace, Menlo, monospace; color: var(--muted) }
+
+  /* Action bar: always in reach */
+  .bar { position: sticky; bottom: 0; margin-top: auto; padding: 4px 0 16px; background: linear-gradient(transparent, #fff 40%); z-index: 5 }
+  .bar-in { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: rgba(249,245,238,.88); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border: 1px solid var(--line); border-radius: 26px; padding: 12px; box-shadow: var(--shadow) }
+  .bar input { width: auto; border-radius: 99px; padding: 9px 14px } .grow { flex: 1 }
+  .bar .hint { flex-basis: 100%; font-size: 13px; color: var(--muted); padding: 0 8px } .bar .hint.bad { color: var(--err); font-weight: 600 }
+
+  .empty { color: var(--muted); padding: 30px 14px; text-align: center }
+  .welcome { flex: 1; margin-bottom: 16px; background: var(--ink); color: rgba(255,255,255,.72); border-radius: 28px; display: grid; place-content: center; justify-items: center; text-align: center; padding: 40px; font-size: 17px }
+  .welcome svg { width: 46px; height: 46px; color: var(--gold) } .welcome h1 { color: #fff; font-size: clamp(30px, 4vw, 52px); letter-spacing: -.035em; line-height: 1.08; margin: 16px 0 10px }
+
+  /* Windows */
+  dialog { border: 0; border-radius: 30px; padding: 0; width: min(640px, 92vw); max-height: 88vh; color: var(--ink); background: #fff; box-shadow: 0 40px 90px -20px rgba(26,31,20,.5) }
+  dialog::backdrop { background: rgba(26,31,20,.45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px) }
+  dialog[open] { animation: pop .22s cubic-bezier(.2,.9,.3,1.1) } @keyframes pop { from { opacity: 0; transform: translateY(12px) scale(.97) } }
+  #settings[open] { display: flex; flex-direction: column }
+  .dlg-h { display: flex; justify-content: space-between; align-items: flex-start; padding: 24px 24px 14px } .dlg-h h2 { font-size: 28px; letter-spacing: -.03em; line-height: 1.1; margin-bottom: 4px }
+  .round { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; flex: none } .round svg { width: 14px; height: 14px; stroke-width: 2.4 }
+  .dlg-b { overflow-y: auto; padding: 0 24px 8px; display: grid; gap: 12px } .dlg-f { padding: 14px 24px 20px } .dlg-f button { width: 100%; padding: 14px }
+  .set .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px } .set .btns button:not(.primary) { background: #fff }
+  .set > .help { margin-top: 10px }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+  #confirm { width: min(420px, 92vw); text-align: center } #confirm .in { padding: 28px 24px 22px }
+  #cIcon { width: 58px; height: 58px; border-radius: 18px; margin: 0 auto 16px } #cIcon svg { width: 28px; height: 28px } #cIcon.danger { background: var(--terra) } #cIcon.gold { background: var(--gold); color: var(--ink) } #cIcon.primary { background: var(--army) }
+  #confirm h2 { font-size: 23px; letter-spacing: -.025em; line-height: 1.2; margin-bottom: 8px } #cBody { font-size: 15px; overflow-wrap: anywhere }
+  #confirm .stack { display: grid; gap: 8px; margin-top: 20px } #confirm .stack button { padding: 13px; white-space: normal }
+  #toast { position: fixed; inset: auto auto 110px 50%; transform: translateX(-50%); margin: 0; border: 0; background: var(--terra); color: #fff; border-radius: 99px; padding: 12px 20px; font-weight: 600; box-shadow: var(--shadow); max-width: 86vw }
+
+  @media (max-width: 1080px) { .cards { grid-template-columns: minmax(0, 1fr) } .layout { grid-template-columns: 250px minmax(0, 1fr) } .bar .grow { display: none } .bar input, .bar button { flex: 1 1 auto } }
+  @media (max-width: 720px) {
+    .layout { display: block; height: auto } aside { margin: 12px; } .scroll { max-height: 300px } main { overflow: visible; padding: 0 12px }
+    .hero { grid-template-columns: minmax(0, 1fr); padding: 18px } .hero video { margin: 0 auto } .src { flex-wrap: wrap } .row2 { grid-template-columns: 1fr } .welcome { min-height: 300px }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important } }
 </style>
 </head>
 <body>
-<header>
-  <h1>S2M <span>Poster</span></h1>
-  <div class="grow"></div>
-  <button id="openSettings">Settings</button>
-</header>
-
 <div class="layout">
   <aside>
-    <div id="schedWrap" hidden><h2>Scheduled</h2><div id="schedList"></div></div>
-    <h2>Videos</h2>
-    <div id="videos"></div>
+    <div class="brand"><i data-ic="send"></i> S2M Poster</div>
+    <div class="scroll">
+      <div id="schedWrap" hidden><h2>Scheduled</h2><div id="schedList"></div></div>
+      <h2>Videos <span id="vidCount"></span></h2>
+      <div id="videos"></div>
+    </div>
+    <div class="side-foot"><button id="openSettings"><i data-ic="gear"></i> Settings</button></div>
   </aside>
-  <main id="main"><div class="empty">Pick a video on the left.</div></main>
+  <main id="main"><div class="welcome"><span data-ic="send"></span><h1>One video.<br>Every platform.</h1>Pick a video from the list to start.</div></main>
 </div>
 
-<dialog id="settings"><div class="in">
-  <h2>Settings</h2>
-  <p class="help">Saved only on this Mac, in <code>tools/poster/.env</code>.</p>
-
-  <h3>Facebook &amp; Instagram</h3>
-  <label>Meta access token (same one the blog routine uses: <code>META_ACCESS_TOKEN</code>)</label>
-  <input type="password" id="META_ACCESS_TOKEN" autocomplete="off" placeholder="paste token">
-  <div class="row2">
-    <div><label>Facebook Page ID</label><input type="text" id="META_PAGE_ID"></div>
-    <div><label>Instagram user ID</label><input type="text" id="META_IG_USER_ID"></div>
+<dialog id="settings" aria-labelledby="setTitle">
+  <div class="dlg-h"><div><h2 id="setTitle">Settings</h2><p class="help">Kept on this Mac in <code>tools/poster/.env</code>. The cloud scheduler has its own copy.</p></div>
+    <button class="round" id="closeSettings" aria-label="Close settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <div class="dlg-b">
+  <section class="set">
+    <div class="card-h"><span class="ic c-facebook" data-ic="facebook"></span><div><h3>Facebook &amp; Instagram</h3><p>Uses the same Meta token as the blog routine</p></div></div>
+    <div><label for="META_ACCESS_TOKEN">Meta access token</label><input type="password" id="META_ACCESS_TOKEN" autocomplete="off" placeholder="Paste token"></div>
+    <div class="row2"><div><label for="META_PAGE_ID">Facebook Page ID</label><input type="text" id="META_PAGE_ID" autocomplete="off"></div><div><label for="META_IG_USER_ID">Instagram user ID</label><input type="text" id="META_IG_USER_ID" autocomplete="off"></div></div>
+    <div id="st-meta" class="status"></div>
+  </section>
+  <section class="set">
+    <div class="card-h"><span class="ic c-youtube" data-ic="youtube"></span><div><h3>YouTube</h3><p>Google client details, then connect</p></div></div>
+    <div class="row2"><div><label for="GOOGLE_CLIENT_ID">Google client ID</label><input type="text" id="GOOGLE_CLIENT_ID" autocomplete="off"></div><div><label for="GOOGLE_CLIENT_SECRET">Google client secret</label><input type="password" id="GOOGLE_CLIENT_SECRET" autocomplete="off"></div></div>
+    <div id="st-youtube" class="status"></div>
+    <div class="btns"><button id="connectYT">Connect YouTube</button></div>
+  </section>
+  <section class="set">
+    <div class="card-h"><span class="ic c-tiktok" data-ic="tiktok"></span><div><h3>TikTok</h3><p>Only needed for the automatic, visible-only-to-me option</p></div></div>
+    <div class="row2"><div><label for="TIKTOK_CLIENT_KEY">TikTok client key</label><input type="text" id="TIKTOK_CLIENT_KEY" autocomplete="off"></div><div><label for="TIKTOK_CLIENT_SECRET">TikTok client secret</label><input type="password" id="TIKTOK_CLIENT_SECRET" autocomplete="off"></div></div>
+    <div class="help">From developers.tiktok.com → S2M Poster → App details → Credentials. Use the <b>Sandbox</b> key and secret, since the app isn't approved for public posts.</div>
+    <div id="st-tiktok" class="status"></div>
+    <div class="btns"><button id="connectTT">Connect TikTok</button><button id="disconnectTT">Disconnect TikTok</button></div>
+  </section>
+  <section class="set">
+    <div class="card-h"><span class="ic c-storage" data-ic="storage"></span><div><h3>Video storage</h3><p>Cloudflare R2, for scheduling, Instagram and the TikTok login</p></div></div>
+    <div><label for="R2_ACCOUNT_ID">Account ID, or the whole S3 endpoint address</label><input type="text" id="R2_ACCOUNT_ID" autocomplete="off" placeholder="https://….r2.cloudflarestorage.com"></div>
+    <div class="row2"><div><label for="R2_ACCESS_KEY_ID">Access Key ID</label><input type="text" id="R2_ACCESS_KEY_ID" autocomplete="off"></div><div><label for="R2_SECRET_ACCESS_KEY">Secret Access Key</label><input type="password" id="R2_SECRET_ACCESS_KEY" autocomplete="off"></div></div>
+    <div class="help">In Cloudflare: R2 → Manage API Tokens → a token with <b>Object Read &amp; Write</b> on the <b>s2m-poster</b> bucket.</div>
+    <div id="st-storage" class="status"></div>
+  </section>
+  <section class="set">
+    <div class="card-h"><span class="ic c-cloud" data-ic="cloud"></span><div><h3>Cloud scheduler</h3><p>GitHub Actions posts for you, so this Mac can be off</p></div></div>
+    <div class="help">Saving here also updates the copies GitHub uses.</div>
+    <div id="st-cloud" class="status"></div>
+  </section>
   </div>
-  <div id="st-meta" class="status"></div>
+  <div class="dlg-f"><button class="primary" id="saveSettings">Save &amp; check</button></div>
+</dialog>
 
-  <h3>YouTube</h3>
-  <div class="row2">
-    <div><label>Google client ID</label><input type="text" id="GOOGLE_CLIENT_ID" autocomplete="off"></div>
-    <div><label>Google client secret</label><input type="password" id="GOOGLE_CLIENT_SECRET" autocomplete="off"></div>
-  </div>
-  <div id="st-youtube" class="status"></div>
-
-  <h3>TikTok</h3>
-  <div class="row2">
-    <div><label>TikTok client key</label><input type="text" id="TIKTOK_CLIENT_KEY" autocomplete="off"></div>
-    <div><label>TikTok client secret</label><input type="password" id="TIKTOK_CLIENT_SECRET" autocomplete="off"></div>
-  </div>
-  <div class="help">From developers.tiktok.com → S2M Poster → App details → Credentials. While the app is unapproved, use the <b>Sandbox</b> key and secret.</div>
-  <div id="st-tiktok" class="status"></div>
-
-  <h3>Video storage (Cloudflare R2)</h3>
-  <label>Account ID, or the whole S3 endpoint address</label>
-  <input type="text" id="R2_ACCOUNT_ID" autocomplete="off" placeholder="https://….r2.cloudflarestorage.com">
-  <div class="row2">
-    <div><label>Access Key ID</label><input type="text" id="R2_ACCESS_KEY_ID" autocomplete="off"></div>
-    <div><label>Secret Access Key</label><input type="password" id="R2_SECRET_ACCESS_KEY" autocomplete="off"></div>
-  </div>
-  <div class="help">Used for scheduling, Instagram and the TikTok login. In Cloudflare: R2 → Manage API Tokens → a token with <b>Object Read &amp; Write</b> on the <b>s2m-poster</b> bucket.</div>
-  <div id="st-storage" class="status"></div>
-
-  <h3>Cloud scheduler (GitHub Actions)</h3>
-  <div class="help">Scheduled posts go out from GitHub, so this Mac can be off. Saving tokens here also updates the copies GitHub uses.</div>
-  <div id="st-cloud" class="status"></div>
-
-  <div class="actions">
-    <button class="primary" id="saveSettings">Save &amp; check</button>
-    <button id="connectYT">Connect YouTube</button>
-    <button id="connectTT">Connect TikTok</button>
-    <button id="disconnectTT">Disconnect TikTok</button>
-    <div class="grow"></div>
-    <button id="closeSettings">Close</button>
-  </div>
-</div></dialog>
-
-<dialog id="confirm"><div class="in">
-  <h2 id="cTitle">Post now?</h2>
+<dialog id="confirm" aria-labelledby="cTitle"><div class="in">
+  <div class="ic" id="cIcon"></div>
+  <h2 id="cTitle"></h2>
   <div id="cBody" class="help"></div>
-  <div class="actions"><button class="primary" id="cYes">Post</button><button id="cNo">Cancel</button></div>
+  <div class="stack"><button id="cYes"></button><button id="cNo"></button></div>
 </div></dialog>
+<div id="toast" popover="manual" role="alert"></div>
 
 <script>
 const $ = (s) => document.querySelector(s)
@@ -163,6 +227,28 @@ const NAMES = { facebook: 'Facebook Page', instagram: 'Instagram', youtube: 'You
 const TT_PRIVACY = { PUBLIC_TO_EVERYONE: 'Everyone', MUTUAL_FOLLOW_FRIENDS: 'Friends', FOLLOWER_OF_CREATOR: 'Followers', SELF_ONLY: 'Only me' }
 let ttInfo = null, ttError = null, videoSecs = null
 let videos = [], current = null
+const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`
+const ICON = {
+  youtube: svg('<rect x="3" y="5.500" width="18" height="13" rx="4"/><path d="m10.500 9.500 4 2.500-4 2.500z" fill="currentColor"/>'),
+  facebook: svg('<path d="M15.500 4H14a3.500 3.500 0 0 0-3.500 3.500V20M7.500 11.500h7"/>'),
+  instagram: svg('<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.600"/><path d="M16.600 7.400h.01"/>'),
+  tiktok: svg('<path d="M13 4v11.200a3.600 3.600 0 1 1-3.600-3.600M13 4c.300 2.700 2.200 4.600 5 4.800"/>'),
+  storage: svg('<ellipse cx="12" cy="6" rx="7" ry="2.800"/><path d="M5 6v12c0 1.500 3.100 2.800 7 2.800s7-1.300 7-2.800V6M5 12c0 1.500 3.100 2.800 7 2.800s7-1.300 7-2.800"/>'),
+  cloud: svg('<path d="M7 18.500a4.500 4.500 0 0 1-.400-9 5.600 5.600 0 0 1 10.800 1.200A3.900 3.900 0 0 1 17 18.500z"/>'),
+  gear: svg('<path d="M4 7.500h9M17 7.500h3M4 16.500h3M11 16.500h9"/><circle cx="15" cy="7.500" r="2"/><circle cx="9" cy="16.500" r="2"/>'),
+  send: svg('<path d="M20.500 3.500 10 14M20.500 3.500 14 20.500 10 14 3.500 10z"/>'),
+  clock: svg('<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>'),
+  play: svg('<path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/>'),
+  cancel: svg('<path d="M5 5l14 14M19 5 5 19"/>'),
+}
+document.querySelectorAll('[data-ic]').forEach((el) => el.innerHTML = ICON[el.dataset.ic])
+const title = (file) => file.replace(/\.(mp4|mov)$/i, '')
+const day = (at) => new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' })
+let toastTimer
+function toast(msg) { // a popover, so it also shows above an open window
+  const el = $('#toast'); el.textContent = msg; if (el.matches(':popover-open')) el.hidePopover(); el.showPopover()
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.hidePopover(), 6000)
+}
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const api = async (p, opts) => { const r = await fetch(p, opts); const j = await r.json(); if (!r.ok) throw new Error(j.error ?? r.status); return j }
@@ -170,14 +256,54 @@ const store = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)) }
 
 async function loadVideos() {
   videos = await api('/api/videos')
+  $('#vidCount').textContent = videos.length || ''
   $('#videos').innerHTML = videos.length ? videos.map((v, i) => {
-    const posted = Object.keys(v.posted).map((p) => `<span class="badge">✓ ${NAMES[p]}</span>`).join('')
-    return `<div class="vid ${current?.file === v.file ? 'sel' : ''}" data-i="${i}">
-      <div class="t">${esc(v.file.replace(/\.(mp4|mov)$/i, ''))}</div>
-      <div class="m">${(v.size / 1e6).toFixed(1)} MB · ${new Date(v.modified).toLocaleDateString()}</div>
-      ${posted ? `<div class="m">${posted}</div>` : ''}</div>`
+    const posted = Object.keys(v.posted).map((p) => `<span class="c-${p}" title="Posted to ${NAMES[p]}">${ICON[p]}</span>`).join('')
+    return `<button class="vid ${current?.file === v.file ? 'sel' : ''}" data-i="${i}">
+      <span class="thumb">${ICON.play}</span>
+      <span class="tx"><div class="t">${esc(title(v.file))}</div>
+      <div class="m">${day(v.modified)} · ${(v.size / 1e6).toFixed(1)} MB</div>
+      ${posted ? `<div class="dots">${posted}</div>` : ''}</span></button>`
   }).join('') : '<div class="empty">No videos in S2M Studio/Video yet.</div>'
   document.querySelectorAll('.vid').forEach((el) => el.onclick = () => select(videos[+el.dataset.i]))
+  showThumbs()
+}
+
+// Small pictures for the list: one frame per video, made one at a time and remembered in this browser.
+const thumbs = store.get('thumbs') ?? {}
+const thumbKey = (v) => `${v.file}|${v.size}|${v.modified}`
+let thumbBusy = false
+function showThumbs() {
+  document.querySelectorAll('.vid').forEach((el) => {
+    const src = thumbs[thumbKey(videos[+el.dataset.i])], t = el.querySelector('.thumb')
+    if (src) { t.style.backgroundImage = `url(${src})`; t.classList.add('has') }
+  })
+  makeThumbs()
+}
+async function makeThumbs() {
+  if (thumbBusy) return
+  thumbBusy = true
+  for (const k of Object.keys(thumbs)) if (!videos.some((v) => thumbKey(v) === k)) delete thumbs[k]
+  let v
+  while ((v = videos.find((x) => !(thumbKey(x) in thumbs)))) {
+    thumbs[thumbKey(v)] = await grabFrame(v.file)
+    store.set('thumbs', Object.fromEntries(Object.entries(thumbs).filter(([, s]) => s)))
+    const el = [...document.querySelectorAll('.vid')].find((e) => videos[+e.dataset.i]?.file === v.file)?.querySelector('.thumb')
+    if (el && thumbs[thumbKey(v)]) { el.style.backgroundImage = `url(${thumbs[thumbKey(v)]})`; el.classList.add('has') }
+  }
+  thumbBusy = false
+}
+function grabFrame(file) {
+  return new Promise((ok) => {
+    const vid = document.createElement('video')
+    const end = (r) => { clearTimeout(t); vid.onseeked = vid.onerror = null; vid.removeAttribute('src'); vid.load(); ok(r) }
+    const t = setTimeout(() => end(''), 8000)
+    vid.muted = true; vid.preload = 'auto'
+    vid.onloadeddata = () => { vid.currentTime = Math.min(2, vid.duration / 4) }
+    vid.onseeked = () => { try { const c = document.createElement('canvas'); c.width = 76; c.height = 124; const s = Math.max(76 / vid.videoWidth, 124 / vid.videoHeight), w = vid.videoWidth * s, h = vid.videoHeight * s; c.getContext('2d').drawImage(vid, (76 - w) / 2, (124 - h) / 2, w, h); end(c.toDataURL('image/jpeg', .75)) } catch { end('') } }
+    vid.onerror = () => end('')
+    vid.src = '/video/' + encodeURIComponent(file)
+  })
 }
 
 // What each text field shows until it is edited here, built from the script file.
@@ -190,7 +316,7 @@ const FIELD_NAMES = { 'yt-title': 'YouTube title', 'yt-desc': 'YouTube descripti
 function showEdited(v) {
   const el = $('#edited'); if (!el) return
   const def = defaults(v.suggest), ids = Object.keys(def).filter((id) => $('#' + id).value !== def[id])
-  el.textContent = ids.length ? `Different from the script: ${ids.map((id) => FIELD_NAMES[id]).join(', ')}. Click "Reset text to script" below to use the script's current text.` : ''
+  el.textContent = ids.length ? `Different from the script: ${ids.map((id) => FIELD_NAMES[id]).join(', ')}. "Reset text to script" brings back the script's current text.` : ''
   el.style.display = ids.length ? '' : 'none'
 }
 
@@ -212,56 +338,51 @@ function select(v) {
   const d = store.get('draft:' + v.file) ?? {}
   const s = v.suggest
   const val = (k, def) => d[k] ?? def
-  const posted = (p) => v.posted[p] ? `<span class="sub">posted ${new Date(v.posted[p].at).toLocaleDateString()}${v.posted[p].url ? ` · <a href="${esc(v.posted[p].url)}" target="_blank">open</a>` : ''}</span>` : ''
-  $('#main').innerHTML = `
-  <div class="top">
+  const card = (p, name, sub, body) => `<section class="card" data-p="${p}">
+      <div class="card-h"><span class="ic c-${p}">${ICON[p]}</span><div><h3>${name}</h3><p>${sub}</p></div>
+        ${p === 'tiktok' ? '' : `<label class="sw"><input type="checkbox" id="on-${p}" aria-label="Post to ${name}" ${val('on-' + p, true) ? 'checked' : ''}><i></i></label>`}</div>
+      <div class="card-b">${body}</div></section>`
+  const area = (id, label, def, max) => `<label for="${id}">${label}</label><textarea id="${id}" data-max="${max}">${esc(val(id, def))}</textarea><div class="count"></div>`
+  $('#main').innerHTML = `<div class="wrap">
+  <section class="hero">
     <video src="/video/${encodeURIComponent(v.file)}" controls preload="metadata"></video>
-    <div class="cards">
-      ${s.script ? `<div class="help">Text below is pre-filled from <code>${esc(s.script)}</code>. Edits you make here are kept for this video.</div><div class="note" id="edited"></div>` : '<div class="note">No matching script found, so the text fields start mostly empty.</div><div class="note" id="edited"></div>'}
-      <div class="card" data-p="youtube">
-        <h3><input type="checkbox" id="on-youtube" ${val('on-youtube', true) ? 'checked' : ''}> YouTube Short ${posted('youtube')}</h3>
-        <label>Title</label><input type="text" id="yt-title" value="${esc(val('yt-title', s.youtube.title))}" data-max="${LIMITS.ytTitle}"><div class="count"></div>
-        <label>Description</label><textarea id="yt-desc" data-max="${LIMITS.ytDesc}">${esc(val('yt-desc', s.youtube.description))}</textarea><div class="count"></div>
-        <label>Visibility</label>
-        <select id="yt-privacy">${['public', 'unlisted', 'private'].map((o) => `<option ${val('yt-privacy', 'public') === o ? 'selected' : ''}>${o}</option>`).join('')}</select>
-      </div>
-      <div class="card" data-p="facebook">
-        <h3><input type="checkbox" id="on-facebook" ${val('on-facebook', true) ? 'checked' : ''}> Facebook Page Reel ${posted('facebook')}</h3>
-        <label>Description (Reels show no separate title)</label><textarea id="fb-desc" data-max="${LIMITS.fbDesc}">${esc(val('fb-desc', s.facebook.description))}</textarea><div class="count"></div>
-      </div>
-      <div class="card" data-p="instagram">
-        <h3><input type="checkbox" id="on-instagram" ${val('on-instagram', true) ? 'checked' : ''}> Instagram Reel ${posted('instagram')}</h3>
-        <label>Caption (links aren't clickable on Instagram)</label><textarea id="ig-caption" data-max="${LIMITS.igCaption}">${esc(val('ig-caption', s.instagram.caption))}</textarea><div class="count"></div>
-      </div>
-      <div class="card" data-p="tiktok">
-        <h3>TikTok <span id="tt-posted">${posted('tiktok')}</span></h3>
-        <label>Caption</label><textarea id="tt-caption" data-max="2200">${esc(val('tt-caption', s.instagram.caption.replace(' (link in bio)', '')))}</textarea><div class="count"></div>
-        <div class="tt-hand">
-          <button class="primary" id="ttHand">Hand off to TikTok</button>
-          <button id="ttMark"></button>
-        </div>
-        <div id="tt-hand-msg"><div class="help" style="margin-top:8px">Copies the caption, opens TikTok's upload page and shows the video in Finder. You finish the post or schedule it there.</div></div>
-        <div class="tt-auto">
-          <label class="tt-opt"><input type="checkbox" id="on-tiktok" ${val('on-tiktok', false) ? 'checked' : ''}> <span>Send automatically, visible only to me<small>TikTok hasn't approved this app for public posts, and your account must be set to private.</small></span></label>
-          <div id="tt-account" class="tt-acct"></div>
-          <div id="tt-box"></div>
-        </div>
-      </div>
+    <div>
+      <div class="eyebrow" id="len">Ready when you are</div>
+      <h1>${esc(title(v.file))}</h1>
+      <div class="stat" id="stat"></div>
+      <div class="src"><div>${s.script ? `Text comes from <code>${esc(s.script)}</code>. Your edits are kept for this video.` : 'No matching script found, so the text starts mostly empty.'}<div id="edited"></div></div>
+        <button id="resetBtn">Reset text to script</button></div>
     </div>
+  </section>
+  <div class="progress" id="progress" aria-live="polite"></div>
+  <div class="cards">
+    ${card('youtube', 'YouTube', 'Posts as a Short', `
+      <label for="yt-title">Title</label><input type="text" id="yt-title" value="${esc(val('yt-title', s.youtube.title))}" data-max="${LIMITS.ytTitle}"><div class="count"></div>
+      ${area('yt-desc', 'Description', s.youtube.description, LIMITS.ytDesc)}
+      <label for="yt-privacy">Visibility</label>
+      <select id="yt-privacy">${['public', 'unlisted', 'private'].map((o) => `<option ${val('yt-privacy', 'public') === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`)}
+    ${card('facebook', 'Facebook', 'Posts as a Reel on your Page', area('fb-desc', 'Description (Reels show no separate title)', s.facebook.description, LIMITS.fbDesc))}
+    ${card('instagram', 'Instagram', 'Posts as a Reel', area('ig-caption', "Caption (links aren't clickable on Instagram)", s.instagram.caption, LIMITS.igCaption))}
+    ${card('tiktok', 'TikTok', 'You finish this one on TikTok', `
+      ${area('tt-caption', 'Caption', s.instagram.caption.replace(' (link in bio)', ''), 2200)}
+      <div class="tt-hand"><button class="primary" id="ttHand">Hand off to TikTok</button><button id="ttMark"></button></div>
+      <div id="tt-hand-msg"><div class="help">Copies the caption, opens TikTok's upload page and shows the video in Finder. You post or schedule it there.</div></div>
+      <div class="tt-auto">
+        <label class="tt-opt"><input type="checkbox" id="on-tiktok" ${val('on-tiktok', false) ? 'checked' : ''}> <span>Send automatically, visible only to me<small>TikTok hasn't approved this app for public posts, and your account must be set to private.</small></span></label>
+        <div id="tt-account" class="tt-acct"></div>
+        <div id="tt-box"></div>
+      </div>`)}
   </div>
-  <div class="actions">
-    <button class="gold" id="postBtn">Post</button>
-    <button id="testBtn">Test run (posts nothing)</button>
-    <button id="resetBtn">Reset text to script</button>
-    <span class="hint" id="hint"></span>
-  </div>
-  <div class="schedrow">
-    <b>Or schedule it:</b>
-    <input type="datetime-local" id="when" value="${defaultWhen()}">
+  <div class="bar"><div class="bar-in">
+    <input type="datetime-local" id="when" aria-label="Date and time to post" value="${defaultWhen()}">
     <button class="primary" id="schedBtn">Schedule</button>
-    <span class="hint">Posts from the cloud within ~10–15 min of this time, even if this Mac is off.</span>
-  </div>
-  <div class="progress" id="progress"></div>`
+    <div class="grow"></div>
+    <button id="testBtn" title="Checks everything and posts nothing">Test run</button>
+    <button class="gold" id="postBtn">Post</button>
+    <div class="hint" id="hint"></div>
+  </div></div>
+  </div>`
+  $('#main').scrollTop = 0
   const save = () => {
     const o = {}, def = defaults(v.suggest)
     document.querySelectorAll('#main input, #main textarea, #main select').forEach((el) => {
@@ -273,7 +394,7 @@ function select(v) {
   }
   $('#main').oninput = save; $('#main').onchange = (e) => { if (e.target.id === 'on-tiktok' && e.target.checked) loadTikTok(); if (e.target.id === 'tt-disclose') renderTikTok(); save() }
   videoSecs = null
-  $('#main video').addEventListener('loadedmetadata', (e) => { videoSecs = e.target.duration; refresh() })
+  $('#main video').addEventListener('loadedmetadata', (e) => { videoSecs = e.target.duration; const n = Math.round(videoSecs); $('#len').textContent = `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')} video`; refresh() })
   ttInfo = null; ttError = null
   if ($('#on-tiktok').checked) loadTikTok(); else renderTikTok()
   $('#postBtn').onclick = () => go(false)
@@ -303,13 +424,21 @@ async function handOff() {
   btn.disabled = false; refresh()
 }
 function showTikTokPosted() {
-  const p = current.posted.tiktok, byHand = p?.note === 'Posted by hand'
-  $('#tt-posted').innerHTML = p ? `<span class="sub">posted ${new Date(p.at).toLocaleDateString()}${p.url ? ` · <a href="${esc(p.url)}" target="_blank">open</a>` : ''}</span>` : ''
-  $('#ttMark').textContent = byHand ? 'Undo "posted"' : 'Mark as posted'
+  $('#ttMark').textContent = current.posted.tiktok?.note === 'Posted by hand' ? 'Undo "posted"' : 'Mark as posted'
+  renderStat()
+}
+// Where this video stands on each platform, in the dark tile.
+function renderStat() {
+  const el = $('#stat'); if (!el || !current) return
+  el.innerHTML = Object.keys(NAMES).map((p) => {
+    const done = current.posted[p], job = scheduled.find((j) => j.file === current.file && !j.test && j.state === 'scheduled' && j.platforms[p])
+    const line = job ? `<span class="soon">${esc(fmtWhen(job.at))}</span>` : done ? `<span class="yes">Posted ${day(done.at)}</span>${done.url ? ` · <a href="${esc(done.url)}" target="_blank">Open</a>` : ''}` : 'Not posted yet'
+    return `<div><b>${ICON[p]}${p === 'facebook' ? 'Facebook' : NAMES[p]}</b>${line}</div>`
+  }).join('')
 }
 async function markTikTok() {
   const file = current.file, posted = current.posted.tiktok?.note !== 'Posted by hand'
-  try { await postJson('/api/tiktok/posted', { file, posted }) } catch (e) { return alert(e.message) }
+  try { await postJson('/api/tiktok/posted', { file, posted }) } catch (e) { return toast(e.message) }
   await loadVideos()
   if (current.file !== file) return
   current = videos.find((v) => v.file === file) ?? current
@@ -385,7 +514,9 @@ function refresh() {
   const ytEmpty = $('#on-youtube').checked && !$('#yt-title').value.trim()
   $('#postBtn').textContent = n ? `Post to ${n} platform${n > 1 ? 's' : ''}` : 'Post'
   $('#postBtn').disabled = $('#testBtn').disabled = $('#schedBtn').disabled = !n || over || ytEmpty || !!ttBad
-  $('#hint').textContent = over ? (tags > 30 ? 'Instagram allows at most 30 hashtags.' : 'A field is over its limit.') : ytEmpty ? 'YouTube needs a title.' : ttBad ?? ''
+  const problem = over ? (tags > 30 ? 'Instagram allows at most 30 hashtags.' : 'A field is over its limit.') : ytEmpty ? 'YouTube needs a title.' : ttBad
+  $('#hint').textContent = problem || (n ? 'Scheduled posts go out from the cloud within about 10–15 minutes of the time you pick, even if this Mac is off.' : 'Turn on at least one platform to post or schedule.')
+  $('#hint').classList.toggle('bad', !!problem)
 }
 
 function payload() {
@@ -408,15 +539,14 @@ async function go(test) {
   const platforms = payload(), names = Object.keys(platforms)
   const again = names.filter((p) => current.posted[p])
   if (!test) {
-    $('#cTitle').textContent = `Post to ${names.map((p) => NAMES[p]).join(', ')}?`
-    $('#cBody').innerHTML = `This publishes <b>${esc(current.file)}</b> publicly${platforms.youtube ? ` (YouTube as ${esc(platforms.youtube.privacy)})` : ''}${platforms.tiktok ? `. TikTok: visible to <b>${esc(TT_PRIVACY[platforms.tiktok.privacy_level])}</b>` : ''}.`
+    const body = `This publishes <b>${esc(current.file)}</b> publicly${platforms.youtube ? ` (YouTube as ${esc(platforms.youtube.privacy)})` : ''}${platforms.tiktok ? `. TikTok: visible to <b>${esc(TT_PRIVACY[platforms.tiktok.privacy_level])}</b>` : ''}.`
       + (again.length ? `<div class="note">Already posted to ${again.map((p) => NAMES[p]).join(', ')}. Posting again makes a duplicate.</div>` : '')
-    if (!(await ask())) return
+    if (!(await ask({ title: `Post to ${names.map((p) => NAMES[p]).join(', ')}?`, body, yes: 'Post now', no: 'Not yet', kind: 'gold', icon: 'send' }))) return
   }
   $('#postBtn').disabled = $('#testBtn').disabled = true
   try {
     const { id } = await api('/api/post', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file: current.file, platforms, test }) })
-    poll(id, test)
+    await poll(id, test); $('#progress').scrollIntoView({ block: 'center', behavior: 'smooth' })
   } catch (e) { $('#progress').innerHTML = `<div class="status bad">${esc(e.message)}</div>`; refresh() }
 }
 
@@ -430,18 +560,16 @@ const fmtWhen = (iso) => new Date(iso).toLocaleString([], { weekday: 'short', mo
 async function scheduleIt() {
   const platforms = payload(), names = Object.keys(platforms)
   const at = new Date($('#when').value)
-  if (isNaN(at)) return alert('Pick a date and time.')
-  if (at < Date.now()) return alert('That time has already passed.')
+  if (isNaN(at)) return toast('Pick a date and time.')
+  if (at < Date.now()) return toast('That time has already passed.')
   const dup = scheduled.filter((j) => j.file === current.file && j.state === 'scheduled')
-  $('#cTitle').textContent = `Schedule for ${fmtWhen(at)}?`
-  $('#cBody').innerHTML = `<b>${esc(current.file)}</b> will be posted publicly to ${names.map((p) => NAMES[p]).join(', ')} at about that time`
+  const body = `<b>${esc(current.file)}</b> will be posted publicly to ${names.map((p) => NAMES[p]).join(', ')} at about that time`
     + `. The text is locked in now: edits after this don't change it.`
     + (dup.length ? `<div class="note">This video is already scheduled for ${dup.map((j) => fmtWhen(j.at)).join(', ')}.</div>` : '')
-  $('#cYes').textContent = 'Schedule'
-  const yes = await ask(); $('#cYes').textContent = 'Post'
-  if (!yes) return
+  if (!(await ask({ title: `Schedule for ${fmtWhen(at)}?`, body, yes: 'Schedule', no: 'Not yet', kind: 'primary', icon: 'clock' }))) return
   $('#schedBtn').disabled = true
   $('#progress').innerHTML = '<div class="status">Uploading the video to the cloud queue…</div>'
+  $('#progress').scrollIntoView({ block: 'center', behavior: 'smooth' })
   try {
     await api('/api/schedule', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file: current.file, platforms, at: at.toISOString() }) })
     $('#progress').innerHTML = `<div class="status ok">✓ Scheduled for ${esc(fmtWhen(at))}. It shows under “Scheduled” on the left.</div>`
@@ -454,7 +582,7 @@ let scheduled = []
 async function loadSchedule() {
   try { scheduled = await api('/api/schedule') } catch (e) {
     $('#schedWrap').hidden = false
-    $('#schedList').innerHTML = `<div class="m state-error">Can't read the queue: ${esc(e.message)}</div>`
+    $('#schedList').innerHTML = `<div class="status bad" style="margin:0">Can't read the queue: ${esc(e.message)}</div>`
     return
   }
   const recent = scheduled.filter((j) => j.state === 'scheduled' || j.state === 'running' || Date.now() - Date.parse(j.finishedAt ?? j.updated) < 7 * 864e5)
@@ -462,40 +590,52 @@ async function loadSchedule() {
   const label = { scheduled: 'Scheduled', running: 'Posting now…', done: 'Posted', partial: 'Partly failed', failed: 'Failed' }
   $('#schedList').innerHTML = recent.map((j) => {
     const plats = Object.entries(j.platforms).map(([p, s]) => {
-      const mark = s.state === 'done' ? '✓' : s.state === 'error' ? '✗' : '·'
-      const link = s.result?.url ? ` <a href="${esc(s.result.url)}" target="_blank">open</a>` : ''
-      return `<span title="${esc(s.error ?? s.result?.note ?? '')}">${mark} ${NAMES[p]}${link}</span>`
-    }).join(' &nbsp;')
+      const bad = s.state === 'error', tip = esc(`${NAMES[p]}${s.error ? ': ' + s.error : s.result?.note ? ': ' + s.result.note : s.state === 'done' ? ': posted' : ''}`)
+      const tag = s.result?.url ? `a href="${esc(s.result.url)}" target="_blank"` : 'span'
+      return `<${tag} class="c-${p}${bad ? ' bad' : ''}" title="${tip}" aria-label="${tip}">${bad ? ICON.cancel : ICON[p]}</${tag.split(' ')[0]}>`
+    }).join('')
     const canX = j.state === 'scheduled' || j.state !== 'running'
-    return `<div class="sched s-${j.state}">${canX ? `<button class="x" data-id="${j.id}" data-st="${j.state}" title="${j.state === 'scheduled' ? 'Cancel' : 'Remove from list'}">×</button>` : ''}
-      <div class="t">${esc(j.file.replace(/\.(mp4|mov)$/i, ''))}${j.test ? ' (test)' : ''}</div>
-      <div class="m">${label[j.state]} · ${esc(fmtWhen(j.state === 'scheduled' ? j.at : j.finishedAt ?? j.at))}</div>
-      <div class="m">${plats}</div>
+    return `<div class="sched s-${j.state}">${canX ? `<button class="x" data-id="${j.id}" data-st="${j.state}" title="${j.state === 'scheduled' ? 'Cancel' : 'Remove from list'}" aria-label="${j.state === 'scheduled' ? 'Cancel this post' : 'Remove from list'}">${ICON.cancel}</button>` : ''}
+      ${j.state === 'scheduled' ? '' : `<div class="st">${label[j.state]}</div>`}
+      <div class="t" title="${esc(title(j.file))}">${esc(title(j.file))}${j.test ? ' (test)' : ''}</div>
+      <div class="line"><span>${esc(fmtWhen(j.state === 'scheduled' ? j.at : j.finishedAt ?? j.at))}</span><div class="dots">${plats}</div></div>
       ${Object.values(j.platforms).filter((s) => s.error).map((s) => `<div class="m state-error">${esc(s.error)}</div>`).join('')}</div>`
   }).join('')
   document.querySelectorAll('.sched .x').forEach((b) => b.onclick = async () => {
-    if (b.dataset.st === 'scheduled' && !confirm('Cancel this scheduled post?')) return
-    try { await api('/api/schedule/' + b.dataset.id, { method: 'DELETE' }) } catch (e) { alert(e.message) }
+    const j = scheduled.find((x) => x.id === b.dataset.id)
+    if (b.dataset.st === 'scheduled' && !(await ask({ title: 'Cancel this post?', body: `<b>${esc(title(j.file))}</b> won't go out on ${esc(fmtWhen(j.at))}. The video stays on this Mac.`, yes: 'Cancel post', no: 'Keep it', kind: 'danger', icon: 'clock' }))) return
+    try { await api('/api/schedule/' + b.dataset.id, { method: 'DELETE' }) } catch (e) { toast(e.message) }
     loadSchedule()
   })
   // The video list shows results the cloud posted.
   if (scheduled.some((j) => j.state !== 'scheduled')) { const f = current?.file; await loadVideos(); if (f) current = videos.find((v) => v.file === f) ?? current }
+  renderStat()
 }
 setInterval(loadSchedule, 60_000)
 
-function ask() {
-  return new Promise((ok) => { const d = $('#confirm'); d.showModal(); $('#cYes').onclick = () => { d.close(); ok(true) }; $('#cNo').onclick = () => { d.close(); ok(false) } })
+function ask({ title, body, yes, no, kind, icon }) {
+  return new Promise((ok) => {
+    const d = $('#confirm'); let answer = false
+    $('#cTitle').textContent = title; $('#cBody').innerHTML = body
+    $('#cIcon').className = 'ic ' + kind; $('#cIcon').innerHTML = ICON[icon]
+    $('#cYes').className = kind; $('#cYes').textContent = yes; $('#cNo').textContent = no
+    $('#cYes').onclick = () => { answer = true; d.close() }
+    $('#cNo').onclick = () => d.close()
+    d.onclick = (e) => { if (e.target === d) d.close() } // outside the window
+    d.onclose = () => ok(answer) // also covers Escape
+    d.showModal(); $('#cNo').focus()
+  })
 }
 
 async function poll(id, test) {
   const job = await api('/api/jobs/' + id)
   $('#progress').innerHTML = `<h3>${test ? 'Test run' : 'Posting'}</h3>` + Object.entries(job.platforms).map(([p, s]) => `
-    <div class="row"><div><b>${NAMES[p]}</b><div class="state-${s.state}">${{ running: 'working…', done: test ? 'test passed' : 'posted', error: 'failed' }[s.state]}</div></div>
+    <div class="row"><span class="ic c-${p}">${ICON[p]}</span><div><b>${NAMES[p]}</b><div class="state-${s.state}">${{ running: 'Working…', done: test ? 'Test passed' : 'Posted', error: 'Failed' }[s.state]}</div></div>
     <div>${s.result?.url ? `<a href="${esc(s.result.url)}" target="_blank">${esc(s.result.url)}</a><br>` : ''}${s.result?.note ? `<div>${esc(s.result.note)}</div>` : ''}${s.error ? `<div class="state-error">${esc(s.error)}</div>` : ''}
     <div class="log">${s.log.map((l) => esc(l.msg)).join('<br>')}</div></div></div>`).join('')
   if (Object.values(job.platforms).some((s) => s.state === 'running')) return setTimeout(() => poll(id, test), 1500)
   const file = current.file
-  await loadVideos(); current = videos.find((v) => v.file === file) ?? current; refresh()
+  await loadVideos(); current = videos.find((v) => v.file === file) ?? current; refresh(); renderStat()
 }
 
 // ---- settings
@@ -523,7 +663,7 @@ $('#saveSettings').onclick = async () => {
 $('#connectYT').onclick = () => { location.href = '/oauth/youtube/start' }
 $('#connectTT').onclick = () => { location.href = '/oauth/tiktok/start' }
 $('#disconnectTT').onclick = async () => {
-  if (!confirm('Disconnect TikTok? You can connect again any time.')) return
+  if (!(await ask({ title: 'Disconnect TikTok?', body: 'You can connect again any time.', yes: 'Disconnect', no: 'Keep it', kind: 'danger', icon: 'tiktok' }))) return
   await api('/api/tiktok/disconnect', { method: 'POST' }); checkStatus()
 }
 
